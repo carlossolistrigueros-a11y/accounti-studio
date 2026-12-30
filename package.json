@@ -1,0 +1,25 @@
+{
+  "name": "accounti-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ACCOUNTI Studio — App Android (Capacitor + Vite) para aprender Contaduría Privada paso a paso con base en NIIF para PYMES",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "cap:sync": "vite build && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/app": "^7.0.1",
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/haptics": "^7.0.1",
+    "@capacitor/status-bar": "^7.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.2.0",
+    "vite": "^6.2.0"
+  }
+}

@@ -1,0 +1,1351 @@
+import './styles/main.css';
+import { COUNTRIES, CURRENCIES } from './data/countries.js';
+import { GLOSSARY } from './data/glossary.js';
+import {
+  buildCurriculum,
+  buildPlacementQuestions,
+  generatePracticeStep,
+  getTaxCtx
+} from './data/curriculum.js';
+import {
+  computeAge,
+  defaultState,
+  esc,
+  fmtMoney,
+  getRankInfo,
+  loadState,
+  r2,
+  resetStorage,
+  saveState
+} from './lib/storage.js';
+import { initNativeShell, isNativeAndroid, triggerFeedback } from './lib/native.js';
+
+let state = loadState();
+
+let ui = {
+  screen: state.onboarded ? (state.placementDone ? 'home' : 'placement-intro') : 'onboarding',
+  tab: 'ruta', // 'ruta' | 'practica' | 'glosario' | 'perfil'
+  glossaryFilter: 'Todos',
+  glossarySearch: '',
+  session: null,
+  draft: { ...state.profile },
+  profileSavedNotice: false
+};
+
+function applyTheme() {
+  const t = state.settings.theme || 'system';
+  if (t === 'light' || t === 'dark') {
+    document.documentElement.setAttribute('data-theme', t);
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+}
+
+const ICONS = {
+  logo: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 7h6"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>`,
+  flame: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.7 3.2-1.8 5.2-1.8 7.8 0 1.4 1 2.4 2.3 2.4 1.5 0 2.6-1.4 2.6-3.2 0-.6-.1-1.3-.4-1.9 2.7 1.7 4.3 4.4 4.3 7.4A7 7 0 0 1 5 14.5C5 10.2 8.2 6.8 12 2z"/></svg>`,
+  heart: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`,
+  bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>`,
+  check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  x: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  lock: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  play: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  trophy: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+  ruta: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+  practica: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>`,
+  glosario: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+  perfil: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
+};
+
+function getAllLessonsFlat() {
+  const units = buildCurriculum(state.profile);
+  const flat = [];
+  units.forEach((u) => u.lessons.forEach((l) => flat.push({ ...l, unitId: u.id, unitNumber: u.number })));
+  return flat;
+}
+
+const isLessonCompleted = (id) => state.progress.completedLessons.includes(id);
+
+function isLessonUnlocked(id) {
+  const all = getAllLessonsFlat();
+  const idx = all.findIndex((l) => l.id === id);
+  if (idx <= 0) return true;
+  if (isLessonCompleted(id)) return true;
+  return isLessonCompleted(all[idx - 1].id);
+}
+
+function getNextLessonId() {
+  const all = getAllLessonsFlat();
+  return (all.find((l) => !isLessonCompleted(l.id)) || all[all.length - 1]).id;
+}
+
+// ==================== SESSION LOGIC ====================
+
+function initStepInputState(step) {
+  if (step.type === 'mcq' || step.type === 'statement') return { selectedIndex: null };
+  if (step.type === 'equation' || step.type === 'taccount') return { selectedValue: null };
+  if (step.type === 'classify') return { assignments: {} };
+  if (step.type === 'journal') {
+    const count = Math.max(2, step.expected.length);
+    return {
+      rows: Array.from({ length: count }, () => ({ account: '', side: 'debe', amount: '' })),
+      activeRow: 0
+    };
+  }
+  return {};
+}
+
+function startPlacementTest() {
+  const steps = buildPlacementQuestions(state.profile);
+  ui.session = {
+    mode: 'placement',
+    title: 'Test de Nivelación',
+    steps,
+    index: 0,
+    correctCount: 0,
+    topicResults: [],
+    checked: false,
+    isCorrect: false,
+    input: initStepInputState(steps[0])
+  };
+  ui.screen = 'session';
+  render();
+}
+
+function skipPlacementToBeginner() {
+  state.placementDone = true;
+  state.placementLevel = 'inicial';
+  state.placementScore = 0;
+  saveState(state);
+  ui.screen = 'home';
+  ui.tab = 'ruta';
+  render();
+}
+
+function startLesson(lessonId) {
+  const lesson = getAllLessonsFlat().find((l) => l.id === lessonId);
+  if (!lesson) return;
+  if (state.progress.hearts <= 0) {
+    state.progress.hearts = state.progress.maxHearts;
+    saveState(state);
+  }
+  ui.session = {
+    mode: 'lesson',
+    lessonId: lesson.id,
+    title: lesson.title,
+    xpReward: lesson.xp,
+    steps: lesson.steps,
+    index: 0,
+    correctCount: 0,
+    exerciseCount: lesson.steps.filter((s) => s.type !== 'concept').length,
+    checked: false,
+    isCorrect: false,
+    input: initStepInputState(lesson.steps[0])
+  };
+  ui.screen = 'session';
+  render();
+}
+
+function startPracticeSession() {
+  const steps = [
+    generatePracticeStep(state.profile),
+    generatePracticeStep(state.profile),
+    generatePracticeStep(state.profile)
+  ];
+  ui.session = {
+    mode: 'practice',
+    title: 'Práctica Libre',
+    xpReward: 30,
+    steps,
+    index: 0,
+    correctCount: 0,
+    exerciseCount: steps.length,
+    checked: false,
+    isCorrect: false,
+    input: initStepInputState(steps[0])
+  };
+  ui.screen = 'session';
+  render();
+}
+
+function canCheckCurrentStep() {
+  const s = ui.session;
+  if (!s) return false;
+  const step = s.steps[s.index];
+  if (step.type === 'concept') return true;
+  if (step.type === 'mcq' || step.type === 'statement') return s.input.selectedIndex !== null;
+  if (step.type === 'equation' || step.type === 'taccount') return s.input.selectedValue !== null;
+  if (step.type === 'classify') return Object.keys(s.input.assignments).length === step.items.length;
+  if (step.type === 'journal') {
+    return s.input.rows.filter((r) => r.account && Number(r.amount) > 0).length >= 2;
+  }
+  return false;
+}
+
+function evaluateCurrentStep() {
+  const s = ui.session;
+  const step = s.steps[s.index];
+  if (step.type === 'concept') return true;
+  if (step.type === 'mcq') return s.input.selectedIndex === step.correctIndex;
+  if (step.type === 'statement') return Boolean(step.options[s.input.selectedIndex]?.correct);
+  if (step.type === 'equation') return Number(s.input.selectedValue) === Number(step.answer);
+  if (step.type === 'taccount') return s.input.selectedValue === `${step.expectedBalance}-${step.expectedSide}`;
+  if (step.type === 'classify') {
+    return step.items.every((item, idx) => s.input.assignments[idx] === item.answer);
+  }
+  if (step.type === 'journal') {
+    const entered = s.input.rows
+      .filter((r) => r.account && Number(r.amount) > 0)
+      .map((r) => ({ account: r.account, side: r.side, amount: r2(r.amount) }));
+    if (entered.length !== step.expected.length) return false;
+    const used = new Array(entered.length).fill(false);
+    for (const exp of step.expected) {
+      const idx = entered.findIndex(
+        (e, i) => !used[i] && e.account === exp.account && e.side === exp.side && Math.abs(e.amount - r2(exp.amount)) <= 0.02
+      );
+      if (idx === -1) return false;
+      used[idx] = true;
+    }
+    return true;
+  }
+  return false;
+}
+
+function handleCheckStep() {
+  const s = ui.session;
+  if (!s || s.checked) return;
+  const step = s.steps[s.index];
+  if (step.type === 'concept') {
+    advanceSessionStep();
+    return;
+  }
+  const ok = evaluateCurrentStep();
+  s.checked = true;
+  s.isCorrect = ok;
+  if (ok) {
+    s.correctCount++;
+    triggerFeedback('correct', state.settings);
+  } else {
+    triggerFeedback('wrong', state.settings);
+    if (s.mode === 'lesson' && state.progress.hearts > 0) {
+      state.progress.hearts = Math.max(0, state.progress.hearts - 1);
+      saveState(state);
+    }
+  }
+  if (s.mode === 'placement') s.topicResults.push({ topic: step.topic, ok });
+  render();
+}
+
+function advanceSessionStep() {
+  const s = ui.session;
+  if (!s) return;
+  if (s.index + 1 < s.steps.length) {
+    s.index++;
+    s.checked = false;
+    s.isCorrect = false;
+    s.input = initStepInputState(s.steps[s.index]);
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    finishSession();
+  }
+}
+
+function finishSession() {
+  const s = ui.session;
+  triggerFeedback('complete', state.settings);
+
+  if (s.mode === 'placement') {
+    const score = s.correctCount;
+    let level = 'inicial';
+    let bonusXp = 25;
+    let unlockedMsg = 'Comenzarás en Unidad 1: Fundamentos NIIF para PYMES.';
+    const autoComplete = [];
+
+    if (score >= 5) {
+      level = 'avanzado';
+      bonusXp = 150;
+      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u2-l1', 'u2-l2', 'u2-l3');
+      unlockedMsg = '¡Dominas las bases! Desbloqueamos Unidad 3 (Impuestos y Cuentas T) y puedes repasar Unidades 1 y 2 cuando gustes.';
+    } else if (score >= 3) {
+      level = 'intermedio';
+      bonusXp = 80;
+      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3');
+      unlockedMsg = '¡Buen nivel base! Completamos Unidad 1 y arrancamos en Unidad 2: Partida Doble y Asientos.';
+    }
+
+    state.placementDone = true;
+    state.placementLevel = level;
+    state.placementScore = score;
+    state.progress.xp += bonusXp;
+    autoComplete.forEach((id) => {
+      if (!state.progress.completedLessons.includes(id)) state.progress.completedLessons.push(id);
+    });
+    saveState(state);
+
+    s.summary = { kind: 'placement', score, total: s.steps.length, level, bonusXp, unlockedMsg, topicResults: s.topicResults };
+    ui.screen = 'session-summary';
+    render();
+    return;
+  }
+
+  if (s.mode === 'lesson') {
+    const alreadyDone = isLessonCompleted(s.lessonId);
+    const xpEarned = alreadyDone ? Math.round(s.xpReward / 2) : s.xpReward;
+    if (!alreadyDone) state.progress.completedLessons.push(s.lessonId);
+    state.progress.xp += xpEarned;
+    state.progress.hearts = state.progress.maxHearts;
+    saveState(state);
+    s.summary = { kind: 'lesson', title: s.title, correct: s.correctCount, total: s.exerciseCount, xpEarned };
+    ui.screen = 'session-summary';
+    render();
+    return;
+  }
+
+  const xpEarned = s.correctCount * 10 + 5;
+  state.progress.xp += xpEarned;
+  state.progress.practiceSolved += s.correctCount;
+  saveState(state);
+  s.summary = { kind: 'practice', title: s.title, correct: s.correctCount, total: s.exerciseCount, xpEarned };
+  ui.screen = 'session-summary';
+  render();
+}
+
+// ==================== SCREENS ====================
+
+function renderOnboarding() {
+  const d = ui.draft;
+  const countryOpts = COUNTRIES.map((co) => `<option value="${co.code}" ${co.code === d.countryCode ? 'selected' : ''}>${esc(co.name)}</option>`).join('');
+  const currencyOpts = CURRENCIES.map((cu) => `<option value="${esc(cu.symbol)}" ${cu.symbol === d.currency ? 'selected' : ''}>${esc(cu.label)}</option>`).join('');
+
+  return `
+    <div class="app-shell">
+      <div class="main-scroll" style="padding-bottom: 28px; padding-top: calc(18px + var(--safe-top));">
+        <div class="card pop-in" style="display:flex; flex-direction:column; gap:18px;">
+          <div class="brand-row">
+            <div class="brand-icon" style="width:44px; height:44px; border-radius:14px;">${ICONS.logo}</div>
+            <div>
+              <h1>ACCOUNTI Studio</h1>
+              <p class="text-xs muted">Aprende Contaduría Privada (NIIF para PYMES)</p>
+            </div>
+          </div>
+
+          <form id="onboarding-form" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="section-label">1. Perfil del estudiante</div>
+
+            <div class="field">
+              <label for="ob-name">Nombre completo *</label>
+              <input id="ob-name" class="input" type="text" required placeholder="Ej. Carlos Solís" value="${esc(d.name)}" />
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="ob-birth">Fecha de nacimiento *</label>
+                <input id="ob-birth" class="input" type="date" required value="${esc(d.birthDate)}" max="2020-12-31" min="1925-01-01" />
+              </div>
+              <div class="field">
+                <label for="ob-country">País de origen *</label>
+                <select id="ob-country" class="select">${countryOpts}</select>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; flex-direction:column; gap:12px;">
+              <div class="section-label">2. Impuestos y moneda genérica</div>
+
+              <div class="field">
+                <label for="ob-currency">Moneda para ejercicios</label>
+                <select id="ob-currency" class="select">${currencyOpts}</select>
+              </div>
+
+              <div class="grid-3-1">
+                <div class="field">
+                  <label for="ob-vat-name">Impuesto Valor Agregado</label>
+                  <input id="ob-vat-name" class="input" type="text" required value="${esc(d.vatName)}" placeholder="IVA, IGV, ITBMS..." />
+                </div>
+                <div class="field">
+                  <label for="ob-vat-rate">Tasa (%)</label>
+                  <input id="ob-vat-rate" class="input tabular" type="number" step="0.5" min="0" max="50" required value="${esc(d.vatRate)}" />
+                </div>
+              </div>
+
+              <div class="grid-3-1">
+                <div class="field">
+                  <label for="ob-inc-name">Impuesto de Renta</label>
+                  <input id="ob-inc-name" class="input" type="text" required value="${esc(d.incomeTaxName)}" placeholder="ISR, Renta..." />
+                </div>
+                <div class="field">
+                  <label for="ob-inc-rate">Tasa (%)</label>
+                  <input id="ob-inc-rate" class="input tabular" type="number" step="0.5" min="0" max="60" required value="${esc(d.incomeTaxRate)}" />
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full" style="margin-top:6px;">
+              Continuar al diagnóstico
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPlacementIntro() {
+  const p = state.profile;
+  return `
+    <div class="app-shell">
+      <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
+        <div class="card pop-in" style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="brand-row">
+              <div class="brand-icon">${ICONS.logo}</div>
+              <span class="brand-title">ACCOUNTI Studio</span>
+            </div>
+            <span class="tag-badge neutral">${esc(p.countryName)}</span>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <h1>¡Hola, ${esc(p.name.split(' ')[0])}!</h1>
+            <p class="text-sm muted">
+              Realiza un <strong>test introductorio de 5 preguntas</strong> para ubicarte en tu nivel ideal dentro de NIIF para PYMES, o comienza paso a paso desde cero.
+            </p>
+          </div>
+
+          <div style="padding:12px; border-radius:12px; background:var(--surface-alt); border:1px solid var(--border); font-size:12.5px; display:flex; flex-direction:column; gap:4px;">
+            <span>Ventas: <strong>${esc(p.vatName)} (${p.vatRate}%)</strong></span>
+            <span>Renta: <strong>${esc(p.incomeTaxName)} (${p.incomeTaxRate}%)</strong></span>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button id="btn-start-placement" class="btn btn-primary btn-full">
+              ${ICONS.play}
+              <span>Hacer test introductorio (2 min)</span>
+            </button>
+            <button id="btn-skip-placement" class="btn btn-secondary btn-full">
+              Empezar desde cero (Nivel Inicial)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderTopBar() {
+  const { vatName, vatRate } = state.profile;
+  return `
+    <header class="top-bar">
+      <div class="brand-row">
+        <div class="brand-icon">${ICONS.logo}</div>
+        <div style="min-width:0;">
+          <div class="brand-title">ACCOUNTI Studio</div>
+          <div class="brand-sub">NIIF PYMES · ${esc(vatName)} ${vatRate}%</div>
+        </div>
+      </div>
+      <div class="stats-row">
+        <span class="stat-pill tabular" style="color:var(--warning)">${ICONS.flame} ${state.progress.streak}</span>
+        <span class="stat-pill tabular" style="color:var(--primary)">${ICONS.bolt} ${state.progress.xp}</span>
+        <span class="stat-pill tabular" style="color:var(--error)">${ICONS.heart} ${state.progress.hearts}</span>
+      </div>
+    </header>
+  `;
+}
+
+function renderBottomNav() {
+  const items = [
+    { id: 'ruta', label: 'Ruta', icon: ICONS.ruta },
+    { id: 'practica', label: 'Práctica', icon: ICONS.practica },
+    { id: 'glosario', label: 'Glosario', icon: ICONS.glosario },
+    { id: 'perfil', label: 'Perfil', icon: ICONS.perfil }
+  ];
+  return `
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      ${items.map((it) => `
+        <button data-tab="${it.id}" class="nav-item ${ui.tab === it.id ? 'active' : ''}">
+          ${it.icon}
+          <span>${it.label}</span>
+        </button>
+      `).join('')}
+    </nav>
+  `;
+}
+
+function renderRutaTab() {
+  const units = buildCurriculum(state.profile);
+  const all = getAllLessonsFlat();
+  const done = state.progress.completedLessons.length;
+  const pct = Math.round((done / all.length) * 100);
+  const nextId = getNextLessonId();
+  const nextLesson = all.find((l) => l.id === nextId);
+  const rank = getRankInfo(state.progress.xp);
+  const levelLabel = state.placementLevel === 'avanzado' ? 'Avanzado' : state.placementLevel === 'intermedio' ? 'Intermedio' : 'Inicial';
+
+  return `
+    <section class="card pop-in" style="display:flex; flex-direction:column; gap:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <h1>Hola, ${esc(state.profile.name.split(' ')[0])}</h1>
+          <div class="text-xs muted">Nivel ${rank.level}: ${esc(rank.title)} · Ubicación ${levelLabel}</div>
+        </div>
+        <span class="tag-badge tabular">${pct}%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <button data-start-lesson="${nextLesson.id}" class="start-lesson-btn btn btn-primary btn-full">
+        ${ICONS.play}
+        <span>${done === all.length ? 'Repasar reto final' : 'Continuar: ' + esc(nextLesson.title)}</span>
+      </button>
+    </section>
+
+    ${units.map((u) => {
+      const unitDone = u.lessons.filter((l) => isLessonCompleted(l.id)).length;
+      return `
+        <section class="card-flush pop-in">
+          <div class="unit-header">
+            <div>
+              <div class="section-label">Unidad ${u.number} · ${esc(u.badge)}</div>
+              <h2 style="margin-top:2px;">${esc(u.title)}</h2>
+              <p class="text-xs muted" style="margin-top:2px;">${esc(u.subtitle)}</p>
+            </div>
+            <span class="tag-badge neutral tabular">${unitDone}/${u.lessons.length}</span>
+          </div>
+
+          <div class="lesson-list">
+            ${u.lessons.map((l, idx) => {
+              const completed = isLessonCompleted(l.id);
+              const unlocked = isLessonUnlocked(l.id);
+              const isNext = l.id === nextId && !completed;
+              return `
+                <button
+                  data-start-lesson="${l.id}"
+                  ${unlocked ? '' : 'disabled'}
+                  class="start-lesson-btn lesson-card ${isNext ? 'is-next' : ''} ${completed ? 'is-done' : ''}"
+                >
+                  <div class="lesson-badge ${completed ? 'done' : unlocked ? 'unlocked' : 'locked'}">
+                    ${completed ? ICONS.check : unlocked ? `${u.number}.${idx + 1}` : ICONS.lock}
+                  </div>
+                  <div style="flex:1; min-width:0;">
+                    <div style="font-weight:700; font-size:14px;">${esc(l.title)}</div>
+                    <div class="text-xs muted" style="margin-top:2px;">
+                      ${l.duration} · ${completed ? 'Completada' : isNext ? 'Siguiente paso' : unlocked ? 'Disponible' : 'Bloqueada'}
+                    </div>
+                  </div>
+                  <span class="text-xs muted tabular" style="font-weight:700;">+${l.xp} XP</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }).join('')}
+  `;
+}
+
+function renderPracticaTab() {
+  const { vatName, vatRate, incomeTaxName, incomeTaxRate, currency } = state.profile;
+  return `
+    <section class="card pop-in" style="display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div>
+          <div class="section-label">Entrenamiento Infinito</div>
+          <h1 style="margin-top:4px;">Práctica Libre</h1>
+        </div>
+        <div style="text-align:right;">
+          <div class="tabular" style="font-size:22px; font-weight:800; color:var(--primary); line-height:1;">${state.progress.practiceSolved}</div>
+          <div class="text-xs muted">Resueltos</div>
+        </div>
+      </div>
+
+      <p class="text-sm muted">
+        Genera rondas rápidas de 3 ejercicios (asientos con <strong>${esc(vatName)} ${vatRate}%</strong>, ecuación contable y <strong>${esc(incomeTaxName)} ${incomeTaxRate}%</strong>) en moneda <strong>${esc(currency.trim())}</strong>.
+      </p>
+
+      <button id="btn-start-practice" class="btn btn-primary btn-full">
+        ${ICONS.play}
+        <span>Iniciar ronda de 3 ejercicios</span>
+      </button>
+
+      <button id="btn-retake-placement" class="btn btn-secondary btn-full">
+        Repetir test de nivelación (5 preguntas)
+      </button>
+    </section>
+
+    <section class="card pop-in" style="display:flex; flex-direction:column; gap:10px;">
+      <h2>Qué entrenas aquí</h2>
+      <div class="text-sm muted">• Construcción de asientos de diario cuadrados (Debe = Haber) con fichas táctiles.</div>
+      <div class="text-sm muted">• Separación de base imponible vs. débito y crédito fiscal de ${esc(vatName)}.</div>
+      <div class="text-sm muted">• Cálculo de Utilidad Neta aplicando ${esc(incomeTaxName)} según NIIF para PYMES.</div>
+    </section>
+  `;
+}
+
+function renderGlosarioTab() {
+  const categories = ['Todos', 'Situación Financiera', 'Rendimiento', 'Clasificación', 'Ciclo Contable', 'Estado Financiero', 'Principio NIIF', 'Impuestos'];
+  const q = ui.glossarySearch.trim().toLowerCase();
+  const filtered = GLOSSARY.filter((g) => {
+    const matchCat = ui.glossaryFilter === 'Todos' || g.element === ui.glossaryFilter || (ui.glossaryFilter === 'Ciclo Contable' && g.element === 'Método Contable');
+    const matchQ = !q || g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q) || g.section.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+
+  return `
+    <section class="card pop-in" style="display:flex; flex-direction:column; gap:10px;">
+      <h1>Glosario NIIF PYMES</h1>
+      <input id="glossary-search" class="input" type="text" placeholder="Buscar término (Corriente, Devengo, Sección 4...)" value="${esc(ui.glossarySearch)}" />
+      <div class="pill-strip">
+        ${categories.map((cat) => `<button data-gcat="${esc(cat)}" class="gcat-btn chip ${ui.glossaryFilter === cat ? 'active' : ''}" style="white-space:nowrap;">${esc(cat)}</button>`).join('')}
+      </div>
+    </section>
+
+    ${filtered.map((item) => `
+      <article class="card pop-in" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <h2>${esc(item.term)}</h2>
+          <span class="tag-badge neutral" style="flex-shrink:0;">${esc(item.section)}</span>
+        </div>
+        <p class="text-sm muted">${esc(item.def)}</p>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span class="tag-badge">${esc(item.element)}</span>
+          <span class="text-xs muted">${esc(item.nature)}</span>
+        </div>
+      </article>
+    `).join('') || `<div class="card text-sm muted" style="text-align:center;">Sin resultados para ese filtro.</div>`}
+  `;
+}
+
+function renderPerfilTab() {
+  const p = state.profile;
+  const age = computeAge(p.birthDate);
+  const rank = getRankInfo(state.progress.xp);
+  const countryOpts = COUNTRIES.map((co) => `<option value="${co.code}" ${co.code === p.countryCode ? 'selected' : ''}>${esc(co.name)}</option>`).join('');
+  const currencyOpts = CURRENCIES.map((cu) => `<option value="${esc(cu.symbol)}" ${cu.symbol === p.currency ? 'selected' : ''}>${esc(cu.label)}</option>`).join('');
+
+  return `
+    <section class="card pop-in" style="display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="section-label">Nivel ${rank.level} · ${esc(rank.title)}</div>
+          <h1 style="margin-top:2px;">Perfil e Impuestos</h1>
+        </div>
+        <span class="tag-badge neutral">${isNativeAndroid() ? 'Android App' : 'Web / PWA'}</span>
+      </div>
+
+      ${ui.profileSavedNotice ? `<div class="feedback-banner ok"><strong style="color:var(--success)">Cambios guardados.</strong> Los ejercicios se actualizaron con tu nueva configuración.</div>` : ''}
+
+      <form id="profile-form" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="field">
+          <label for="st-name">Nombre</label>
+          <input id="st-name" class="input" type="text" required value="${esc(p.name)}" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="st-birth">Nacimiento ${age !== null ? `(${age} años)` : ''}</label>
+            <input id="st-birth" class="input" type="date" required value="${esc(p.birthDate)}" />
+          </div>
+          <div class="field">
+            <label for="st-country">País de origen</label>
+            <select id="st-country" class="select">${countryOpts}</select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="st-currency">Moneda genérica</label>
+          <select id="st-currency" class="select">${currencyOpts}</select>
+        </div>
+
+        <div class="grid-3-1">
+          <div class="field">
+            <label for="st-vat-name">Impuesto Valor Agregado</label>
+            <input id="st-vat-name" class="input" type="text" required value="${esc(p.vatName)}" />
+          </div>
+          <div class="field">
+            <label for="st-vat-rate">Tasa (%)</label>
+            <input id="st-vat-rate" class="input tabular" type="number" step="0.5" min="0" max="50" required value="${esc(p.vatRate)}" />
+          </div>
+        </div>
+
+        <div class="grid-3-1">
+          <div class="field">
+            <label for="st-inc-name">Impuesto de Renta</label>
+            <input id="st-inc-name" class="input" type="text" required value="${esc(p.incomeTaxName)}" />
+          </div>
+          <div class="field">
+            <label for="st-inc-rate">Tasa (%)</label>
+            <input id="st-inc-rate" class="input tabular" type="number" step="0.5" min="0" max="60" required value="${esc(p.incomeTaxRate)}" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="st-theme">Apariencia</label>
+          <select id="st-theme" class="select">
+            <option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Automático (tema del teléfono)</option>
+            <option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Claro</option>
+            <option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Oscuro</option>
+          </select>
+        </div>
+
+        <label style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; font-size:13.5px;">
+          <span>Sonidos de retroalimentación</span>
+          <input id="st-sound" type="checkbox" ${state.settings.sound ? 'checked' : ''} style="width:20px; height:20px; accent-color:var(--primary);" />
+        </label>
+
+        <label style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:13.5px;">
+          <span>Vibración háptica (Android)</span>
+          <input id="st-haptics" type="checkbox" ${state.settings.haptics ? 'checked' : ''} style="width:20px; height:20px; accent-color:var(--primary);" />
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-full">Guardar cambios</button>
+      </form>
+
+      <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
+        <span class="text-xs muted">Ecosistema ACCOUNTI · v1.0</span>
+        <button id="btn-reset-all" type="button" class="btn-danger-link">Reiniciar progreso</button>
+      </div>
+    </section>
+  `;
+}
+
+// ==================== INTERACTIVE EXERCISE RENDERER ====================
+
+function renderStepBody(step) {
+  const s = ui.session;
+  const { c } = getTaxCtx(state.profile);
+
+  if (step.type === 'concept') {
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
+        <span class="tag-badge" style="align-self:flex-start;">${esc(step.tag)}</span>
+        <h1>${esc(step.title)}</h1>
+        <p class="text-sm muted">${step.body}</p>
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          ${step.bullets.map((b) => `<div class="text-sm">• ${b}</div>`).join('')}
+        </div>
+        ${step.tip ? `<div class="tip-box"><strong>Tip NIIF:</strong> ${esc(step.tip)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  if (step.type === 'mcq') {
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="section-label">${step.topic ? esc(step.topic) : 'Selección Única'}</div>
+        <h1>${esc(step.prompt)}</h1>
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+          ${step.options.map((opt, idx) => {
+            const selected = s.input.selectedIndex === idx;
+            let cls = selected ? 'selected' : '';
+            if (s.checked) {
+              if (idx === step.correctIndex) cls = 'correct';
+              else if (selected) cls = 'wrong';
+            }
+            return `
+              <button data-mcq="${idx}" ${s.checked ? 'disabled' : ''} class="mcq-btn option-tile ${cls}">
+                <span class="option-index">${idx + 1}</span>
+                <span class="text-sm">${esc(opt)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (step.type === 'equation') {
+    const eq = step.equation;
+    const renderBox = (label, val) => `
+      <div class="eq-box ${val === null ? 'missing' : ''}">
+        <div class="text-xs muted">${label}</div>
+        <div class="tabular" style="font-weight:800; font-size:15px; margin-top:4px;">
+          ${val === null ? (s.input.selectedValue !== null ? fmtMoney(s.input.selectedValue, c) : '?') : fmtMoney(val, c)}
+        </div>
+      </div>
+    `;
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="section-label">Ecuación Contable</div>
+        <h1>${esc(step.prompt)}</h1>
+        <div class="eq-row">
+          ${renderBox('Activo', eq.activo)}
+          <strong>=</strong>
+          ${renderBox('Pasivo', eq.pasivo)}
+          <strong>+</strong>
+          ${renderBox('Patrimonio', eq.patrimonio)}
+        </div>
+        <div class="grid-2">
+          ${step.choices.map((val) => {
+            const selected = Number(s.input.selectedValue) === Number(val);
+            let cls = selected ? 'selected' : '';
+            if (s.checked) {
+              if (Number(val) === Number(step.answer)) cls = 'correct';
+              else if (selected) cls = 'wrong';
+            }
+            return `<button data-eq="${val}" ${s.checked ? 'disabled' : ''} class="eq-btn option-tile ${cls} tabular" style="justify-content:center; font-weight:800;">${fmtMoney(val, c)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (step.type === 'classify') {
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="section-label">Clasificación de Cuentas</div>
+        <h1>${esc(step.prompt)}</h1>
+        ${step.items.map((item, idx) => {
+          const chosen = s.input.assignments[idx];
+          const isOk = s.checked && chosen === item.answer;
+          const isBad = s.checked && chosen !== item.answer;
+          return `
+            <div class="card" style="padding:12px; border-color:${isOk ? 'var(--success)' : isBad ? 'var(--error)' : 'var(--border)'}; display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+                <strong class="text-sm">${esc(item.label)}</strong>
+                ${s.checked ? `<span class="text-xs" style="font-weight:700; color:${isOk ? 'var(--success)' : 'var(--error)'}">${isOk ? 'Correcto' : 'Es: ' + esc(item.answer)}</span>` : ''}
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                ${step.categories.map((cat) => `
+                  <button data-cidx="${idx}" data-ccat="${esc(cat)}" ${s.checked ? 'disabled' : ''} class="classify-btn chip ${chosen === cat ? 'active' : ''}">${esc(cat)}</button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  if (step.type === 'journal') {
+    const rows = s.input.rows;
+    const totalDebe = r2(rows.filter((r) => r.side === 'debe').reduce((a, r) => a + (Number(r.amount) || 0), 0));
+    const totalHaber = r2(rows.filter((r) => r.side === 'haber').reduce((a, r) => a + (Number(r.amount) || 0), 0));
+    const balanced = totalDebe > 0 && Math.abs(totalDebe - totalHaber) <= 0.01;
+
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="section-label">Asiento de Diario</span>
+          <span id="j-balance-badge" class="tag-badge ${balanced ? 'success' : 'neutral'}">${balanced ? 'Cuadrado ✓' : 'Debe ≠ Haber'}</span>
+        </div>
+
+        <div class="card" style="padding:13px; display:flex; flex-direction:column; gap:6px;">
+          <strong class="text-sm">${esc(step.prompt)}</strong>
+          <span class="text-xs muted">Pista: ${esc(step.hint)}</span>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+          <span id="j-chip-row-label" class="text-xs muted">Toca monto (fila ${s.input.activeRow + 1}):</span>
+          ${step.amountChips.map((chip) => `<button data-chip="${chip}" ${s.checked ? 'disabled' : ''} class="chip-btn chip tabular">${fmtMoney(chip, c)}</button>`).join('')}
+        </div>
+
+        ${rows.map((row, idx) => `
+          <div data-jrow="${idx}" class="jrow ${s.input.activeRow === idx ? 'active' : ''}">
+            <div class="field">
+              <label>Cuenta #${idx + 1}</label>
+              <select data-jacc="${idx}" ${s.checked ? 'disabled' : ''} class="jacc-select select">
+                <option value="">-- Selecciona cuenta --</option>
+                ${step.accounts.map((acc) => `<option value="${esc(acc)}" ${row.account === acc ? 'selected' : ''}>${esc(acc)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Lado</label>
+                <div class="side-toggle">
+                  <button type="button" data-jside="${idx}" data-val="debe" ${s.checked ? 'disabled' : ''} class="jside-btn side-btn ${row.side === 'debe' ? 'active' : ''}">Debe</button>
+                  <button type="button" data-jside="${idx}" data-val="haber" ${s.checked ? 'disabled' : ''} class="jside-btn side-btn ${row.side === 'haber' ? 'active' : ''}">Haber</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Monto (${esc(c.trim())})</label>
+                <input type="number" inputmode="decimal" step="0.01" min="0" data-jamt="${idx}" ${s.checked ? 'disabled' : ''} value="${esc(row.amount)}" placeholder="0" class="jamt-input input tabular" />
+              </div>
+            </div>
+          </div>
+        `).join('')}
+
+        <div class="card" style="padding:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="text-xs tabular" style="display:flex; gap:14px;">
+            <span>Debe: <strong id="j-total-debe">${fmtMoney(totalDebe, c)}</strong></span>
+            <span>Haber: <strong id="j-total-haber">${fmtMoney(totalHaber, c)}</strong></span>
+          </div>
+          ${!s.checked && rows.length < 4 ? `<button type="button" id="btn-add-jrow" style="background:none; border:none; color:var(--primary); font-weight:800; font-size:12.5px; cursor:pointer;">+ Línea</button>` : ''}
+        </div>
+
+        ${s.checked && !s.isCorrect ? `
+          <div class="card" style="padding:12px; font-size:12.5px; display:flex; flex-direction:column; gap:4px;">
+            <strong>Asiento correcto esperado:</strong>
+            ${step.expected.map((e) => `<div style="display:flex; justify-content:space-between;" class="tabular"><span>${e.side === 'haber' ? '&nbsp;&nbsp;&nbsp;' : ''}${esc(e.account)}</span><strong>${e.side.toUpperCase()}: ${fmtMoney(e.amount, c)}</strong></div>`).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  if (step.type === 'taccount') {
+    const sumDebe = r2(step.debeItems.reduce((a, b) => a + b.amount, 0));
+    const sumHaber = r2(step.haberItems.reduce((a, b) => a + b.amount, 0));
+    const correctVal = `${step.expectedBalance}-${step.expectedSide}`;
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="section-label">Mayorización · Cuenta T</div>
+        <h1>${esc(step.prompt)}</h1>
+        <div class="t-box">
+          <div class="t-title">${esc(step.accountName)}</div>
+          <div class="t-cols">
+            <div class="t-col">
+              <div class="section-label">Debe</div>
+              ${step.debeItems.map((it) => `<div class="text-xs tabular" style="display:flex; justify-content:space-between; gap:4px;"><span class="muted">${esc(it.desc)}</span><strong>${fmtMoney(it.amount, c)}</strong></div>`).join('')}
+              <div class="text-xs tabular" style="border-top:1px solid var(--border); padding-top:6px; display:flex; justify-content:space-between;"><strong>Total</strong><strong>${fmtMoney(sumDebe, c)}</strong></div>
+            </div>
+            <div class="t-col">
+              <div class="section-label">Haber</div>
+              ${step.haberItems.map((it) => `<div class="text-xs tabular" style="display:flex; justify-content:space-between; gap:4px;"><span class="muted">${esc(it.desc)}</span><strong>${fmtMoney(it.amount, c)}</strong></div>`).join('')}
+              <div class="text-xs tabular" style="border-top:1px solid var(--border); padding-top:6px; display:flex; justify-content:space-between;"><strong>Total</strong><strong>${fmtMoney(sumHaber, c)}</strong></div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${step.choices.map((ch) => {
+            const selected = s.input.selectedValue === ch.value;
+            let cls = selected ? 'selected' : '';
+            if (s.checked) {
+              if (ch.value === correctVal) cls = 'correct';
+              else if (selected) cls = 'wrong';
+            }
+            return `<button data-tacc="${esc(ch.value)}" ${s.checked ? 'disabled' : ''} class="tacc-btn option-tile ${cls} tabular" style="font-weight:700;">${esc(ch.label)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (step.type === 'statement') {
+    return `
+      <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="section-label">Estado Financiero NIIF PYMES</div>
+        <h1>${esc(step.prompt)}</h1>
+        <div class="card-flush">
+          <div style="padding:11px 14px; font-weight:800; font-size:12px; text-transform:uppercase; color:var(--primary);">${esc(step.statementTitle)}</div>
+          ${step.rows.map((r) => {
+            const bold = r.kind === 'subtotal' || r.kind === 'missing-total';
+            const missing = r.value === null;
+            return `
+              <div class="stmt-row ${bold ? 'bold' : ''}">
+                <span>${esc(r.label)}</span>
+                <span class="tabular ${missing ? 'tag-badge' : ''}">
+                  ${missing ? '?' : r.value < 0 ? `(${fmtMoney(Math.abs(r.value), c)})` : fmtMoney(r.value, c)}
+                </span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div class="text-xs muted" style="font-weight:700;">${esc(step.question)}</div>
+          ${step.options.map((opt, idx) => {
+            const selected = s.input.selectedIndex === idx;
+            let cls = selected ? 'selected' : '';
+            if (s.checked) {
+              if (opt.correct) cls = 'correct';
+              else if (selected) cls = 'wrong';
+            }
+            return `<button data-stmt="${idx}" ${s.checked ? 'disabled' : ''} class="stmt-btn option-tile ${cls} tabular" style="font-weight:700; font-size:13.5px;">${esc(opt.label)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function renderSession() {
+  const s = ui.session;
+  const step = s.steps[s.index];
+  const pct = Math.round(((s.index + (s.checked ? 1 : 0)) / s.steps.length) * 100);
+  const canCheck = canCheckCurrentStep();
+
+  return `
+    <div class="app-shell">
+      <header class="top-bar">
+        <button id="btn-exit-session" aria-label="Salir" style="background:none; border:none; padding:6px; cursor:pointer; color:var(--text-muted);">${ICONS.x}</button>
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px;">
+            <strong style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(s.title)}</strong>
+            <span class="muted tabular">${s.index + 1}/${s.steps.length}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${s.mode === 'lesson' ? `<span class="stat-pill tabular" style="color:var(--error)">${ICONS.heart} ${state.progress.hearts}</span>` : ''}
+      </header>
+
+      <main class="main-scroll" style="padding-bottom: calc(165px + var(--safe-bottom));">
+        ${renderStepBody(step)}
+      </main>
+
+      <footer class="session-footer ${s.checked ? (s.isCorrect ? 'ok' : 'bad') : ''}">
+        ${s.checked ? `
+          <div class="feedback-banner ${s.isCorrect ? 'ok' : 'bad'}">
+            <div style="width:24px; height:24px; border-radius:999px; background:${s.isCorrect ? 'var(--success)' : 'var(--error)'}; color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+              ${s.isCorrect ? ICONS.check : ICONS.x}
+            </div>
+            <div>
+              <strong style="color:${s.isCorrect ? 'var(--success)' : 'var(--error)'};">${s.isCorrect ? '¡Excelente!' : 'Revisemos el porqué'}</strong>
+              <p class="text-xs" style="margin-top:2px;">${esc(step.explanation)}</p>
+            </div>
+          </div>
+        ` : ''}
+
+        ${!s.checked
+          ? `<button id="btn-check-step" ${canCheck ? '' : 'disabled'} class="btn btn-primary btn-full">${step.type === 'concept' ? 'Entendido, continuar' : 'Comprobar'}</button>`
+          : `<button id="btn-next-step" class="btn ${s.isCorrect ? 'btn-success' : 'btn-primary'} btn-full">${s.index + 1 < s.steps.length ? 'Siguiente' : 'Ver resultados'}</button>`}
+      </footer>
+    </div>
+  `;
+}
+
+function renderSessionSummary() {
+  const sum = ui.session?.summary;
+  if (!sum) return '';
+
+  if (sum.kind === 'placement') {
+    const levelTitle = sum.level === 'avanzado' ? 'Nivel Avanzado' : sum.level === 'intermedio' ? 'Nivel Intermedio' : 'Nivel Inicial';
+    return `
+      <div class="app-shell">
+        <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
+          <div class="card pop-in" style="display:flex; flex-direction:column; gap:16px;">
+            <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;">
+              <div class="brand-icon" style="width:56px; height:56px; border-radius:18px;">${ICONS.trophy}</div>
+              <div class="section-label">Diagnóstico Completado</div>
+              <h1>${levelTitle}</h1>
+              <p class="text-sm muted">${esc(sum.unlockedMsg)}</p>
+            </div>
+
+            <div class="grid-2">
+              <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800;">${sum.score}/${sum.total}</div><div class="text-xs muted">Aciertos</div></div>
+              <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--primary);">+${sum.bonusXp} XP</div><div class="text-xs muted">Bono</div></div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${sum.topicResults.map((tr) => `
+                <div style="padding:10px 12px; border-radius:10px; background:var(--surface-alt); display:flex; justify-content:space-between; font-size:12.5px;">
+                  <span>${esc(tr.topic)}</span>
+                  <strong style="color:${tr.ok ? 'var(--success)' : 'var(--warning)'};">${tr.ok ? 'Dominado ✓' : 'Reforzar'}</strong>
+                </div>
+              `).join('')}
+            </div>
+
+            <button id="btn-go-home" class="btn btn-primary btn-full">Ir a mi Ruta</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const acc = sum.total > 0 ? Math.round((sum.correct / sum.total) * 100) : 100;
+  return `
+    <div class="app-shell">
+      <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
+        <div class="card pop-in" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px;">
+          <div class="brand-icon" style="width:56px; height:56px; border-radius:18px;">${ICONS.trophy}</div>
+          <div>
+            <div class="section-label" style="color:var(--success);">¡Completado!</div>
+            <h1 style="margin-top:4px;">${esc(sum.title)}</h1>
+          </div>
+          <div class="grid-2" style="width:100%;">
+            <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--primary);">+${sum.xpEarned} XP</div><div class="text-xs muted">Experiencia</div></div>
+            <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--success);">${acc}%</div><div class="text-xs muted">Precisión (${sum.correct}/${sum.total})</div></div>
+          </div>
+          <button id="btn-go-home" class="btn btn-primary btn-full">Volver a la Ruta</button>
+          ${sum.kind === 'practice' ? `<button id="btn-more-practice" class="btn btn-secondary btn-full">Otra ronda de 3 ejercicios</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHome() {
+  const body =
+    ui.tab === 'ruta'
+      ? renderRutaTab()
+      : ui.tab === 'practica'
+        ? renderPracticaTab()
+        : ui.tab === 'glosario'
+          ? renderGlosarioTab()
+          : renderPerfilTab();
+
+  return `
+    <div class="app-shell">
+      ${renderTopBar()}
+      <main class="main-scroll">${body}</main>
+      ${renderBottomNav()}
+    </div>
+  `;
+}
+
+// ==================== RENDER & EVENTS ====================
+
+function render() {
+  applyTheme();
+  const root = document.getElementById('app');
+  if (ui.screen === 'onboarding') root.innerHTML = renderOnboarding();
+  else if (ui.screen === 'placement-intro') root.innerHTML = renderPlacementIntro();
+  else if (ui.screen === 'session') root.innerHTML = renderSession();
+  else if (ui.screen === 'session-summary') root.innerHTML = renderSessionSummary();
+  else root.innerHTML = renderHome();
+  bindEvents();
+}
+
+function bindEvents() {
+  const obForm = document.getElementById('onboarding-form');
+  if (obForm) {
+    document.getElementById('ob-country')?.addEventListener('change', (e) => {
+      const co = COUNTRIES.find((x) => x.code === e.target.value);
+      if (!co) return;
+      document.getElementById('ob-vat-name').value = co.vatName;
+      document.getElementById('ob-vat-rate').value = co.vatRate;
+      document.getElementById('ob-inc-name').value = co.incomeTaxName;
+      document.getElementById('ob-inc-rate').value = co.incomeTaxRate;
+    });
+    obForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = document.getElementById('ob-country').value;
+      const co = COUNTRIES.find((x) => x.code === code) || COUNTRIES[0];
+      state.profile = {
+        name: document.getElementById('ob-name').value.trim(),
+        birthDate: document.getElementById('ob-birth').value,
+        countryCode: co.code,
+        countryName: co.name,
+        currency: document.getElementById('ob-currency').value,
+        vatName: document.getElementById('ob-vat-name').value.trim() || 'IVA',
+        vatRate: Math.max(0, Number(document.getElementById('ob-vat-rate').value) || 0),
+        incomeTaxName: document.getElementById('ob-inc-name').value.trim() || 'Impuesto de Renta',
+        incomeTaxRate: Math.max(0, Number(document.getElementById('ob-inc-rate').value) || 0)
+      };
+      state.onboarded = true;
+      saveState(state);
+      ui.screen = 'placement-intro';
+      render();
+    });
+  }
+
+  document.getElementById('btn-start-placement')?.addEventListener('click', startPlacementTest);
+  document.getElementById('btn-skip-placement')?.addEventListener('click', skipPlacementToBeginner);
+
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.tab = btn.dataset.tab;
+      ui.profileSavedNotice = false;
+      triggerFeedback('tap', state.settings);
+      render();
+      window.scrollTo({ top: 0 });
+    });
+  });
+
+  document.querySelectorAll('.start-lesson-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!btn.disabled) startLesson(btn.dataset.startLesson);
+    });
+  });
+
+  document.getElementById('btn-start-practice')?.addEventListener('click', startPracticeSession);
+  document.getElementById('btn-retake-placement')?.addEventListener('click', startPlacementTest);
+
+  const gSearch = document.getElementById('glossary-search');
+  if (gSearch) {
+    gSearch.addEventListener('input', (e) => {
+      ui.glossarySearch = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const el = document.getElementById('glossary-search');
+      if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+    });
+  }
+
+  document.querySelectorAll('.gcat-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.glossaryFilter = btn.dataset.gcat;
+      render();
+    });
+  });
+
+  // Profile tab form
+  const profForm = document.getElementById('profile-form');
+  if (profForm) {
+    document.getElementById('st-country')?.addEventListener('change', (e) => {
+      const co = COUNTRIES.find((x) => x.code === e.target.value);
+      if (!co) return;
+      document.getElementById('st-vat-name').value = co.vatName;
+      document.getElementById('st-vat-rate').value = co.vatRate;
+      document.getElementById('st-inc-name').value = co.incomeTaxName;
+      document.getElementById('st-inc-rate').value = co.incomeTaxRate;
+    });
+    profForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = document.getElementById('st-country').value;
+      const co = COUNTRIES.find((x) => x.code === code) || COUNTRIES[0];
+      state.profile = {
+        name: document.getElementById('st-name').value.trim() || state.profile.name,
+        birthDate: document.getElementById('st-birth').value || state.profile.birthDate,
+        countryCode: co.code,
+        countryName: co.name,
+        currency: document.getElementById('st-currency').value,
+        vatName: document.getElementById('st-vat-name').value.trim() || 'IVA',
+        vatRate: Math.max(0, Number(document.getElementById('st-vat-rate').value) || 0),
+        incomeTaxName: document.getElementById('st-inc-name').value.trim() || 'Impuesto de Renta',
+        incomeTaxRate: Math.max(0, Number(document.getElementById('st-inc-rate').value) || 0)
+      };
+      state.settings = {
+        sound: document.getElementById('st-sound').checked,
+        haptics: document.getElementById('st-haptics').checked,
+        theme: document.getElementById('st-theme').value
+      };
+      saveState(state);
+      ui.profileSavedNotice = true;
+      triggerFeedback('correct', state.settings);
+      render();
+    });
+  }
+
+  document.getElementById('btn-reset-all')?.addEventListener('click', () => {
+    resetStorage();
+    state = defaultState();
+    ui = {
+      screen: 'onboarding',
+      tab: 'ruta',
+      glossaryFilter: 'Todos',
+      glossarySearch: '',
+      session: null,
+      draft: { ...state.profile },
+      profileSavedNotice: false
+    };
+    render();
+  });
+
+  // Session events
+  document.getElementById('btn-exit-session')?.addEventListener('click', () => {
+    ui.session = null;
+    ui.screen = state.placementDone ? 'home' : 'placement-intro';
+    render();
+  });
+
+  document.getElementById('btn-check-step')?.addEventListener('click', handleCheckStep);
+  document.getElementById('btn-next-step')?.addEventListener('click', advanceSessionStep);
+
+  document.querySelectorAll('.mcq-btn').forEach((b) => b.addEventListener('click', () => {
+    ui.session.input.selectedIndex = Number(b.dataset.mcq);
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+
+  document.querySelectorAll('.stmt-btn').forEach((b) => b.addEventListener('click', () => {
+    ui.session.input.selectedIndex = Number(b.dataset.stmt);
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+
+  document.querySelectorAll('.eq-btn').forEach((b) => b.addEventListener('click', () => {
+    ui.session.input.selectedValue = Number(b.dataset.eq);
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+
+  document.querySelectorAll('.tacc-btn').forEach((b) => b.addEventListener('click', () => {
+    ui.session.input.selectedValue = b.dataset.tacc;
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+
+  document.querySelectorAll('.classify-btn').forEach((b) => b.addEventListener('click', () => {
+    ui.session.input.assignments[Number(b.dataset.cidx)] = b.dataset.ccat;
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+
+  // Journal Entry Builder
+  const updateJournalLive = () => {
+    if (!ui.session?.input?.rows) return;
+    const { c } = getTaxCtx(state.profile);
+    const rows = ui.session.input.rows;
+    const td = r2(rows.filter((r) => r.side === 'debe').reduce((a, r) => a + (Number(r.amount) || 0), 0));
+    const th = r2(rows.filter((r) => r.side === 'haber').reduce((a, r) => a + (Number(r.amount) || 0), 0));
+    const balanced = td > 0 && Math.abs(td - th) <= 0.01;
+    const tdEl = document.getElementById('j-total-debe');
+    const thEl = document.getElementById('j-total-haber');
+    const badge = document.getElementById('j-balance-badge');
+    const checkBtn = document.getElementById('btn-check-step');
+    if (tdEl) tdEl.textContent = fmtMoney(td, c);
+    if (thEl) thEl.textContent = fmtMoney(th, c);
+    if (badge) {
+      badge.textContent = balanced ? 'Cuadrado ✓' : 'Debe ≠ Haber';
+      badge.className = `tag-badge ${balanced ? 'success' : 'neutral'}`;
+    }
+    if (checkBtn) checkBtn.disabled = !canCheckCurrentStep();
+  };
+
+  const setActiveRow = (idx) => {
+    if (!ui.session) return;
+    ui.session.input.activeRow = idx;
+    document.querySelectorAll('.jrow').forEach((box, i) => box.classList.toggle('active', i === idx));
+    const lbl = document.getElementById('j-chip-row-label');
+    if (lbl) lbl.textContent = `Toca monto (fila ${idx + 1}):`;
+  };
+
+  document.querySelectorAll('.jrow').forEach((box) => box.addEventListener('click', () => setActiveRow(Number(box.dataset.jrow))));
+  document.querySelectorAll('.jacc-select').forEach((sel) => sel.addEventListener('change', (e) => {
+    const idx = Number(sel.dataset.jacc);
+    ui.session.input.activeRow = idx;
+    ui.session.input.rows[idx].account = e.target.value;
+    render();
+  }));
+  document.querySelectorAll('.jside-btn').forEach((btn) => btn.addEventListener('click', () => {
+    const idx = Number(btn.dataset.jside);
+    ui.session.input.activeRow = idx;
+    ui.session.input.rows[idx].side = btn.dataset.val;
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+  document.querySelectorAll('.jamt-input').forEach((inp) => {
+    inp.addEventListener('focus', () => setActiveRow(Number(inp.dataset.jamt)));
+    inp.addEventListener('input', (e) => {
+      ui.session.input.rows[Number(inp.dataset.jamt)].amount = e.target.value;
+      updateJournalLive();
+    });
+    inp.addEventListener('change', () => render());
+  });
+  document.querySelectorAll('.chip-btn').forEach((btn) => btn.addEventListener('click', () => {
+    const rowIdx = ui.session.input.activeRow || 0;
+    ui.session.input.rows[rowIdx].amount = btn.dataset.chip;
+    if (rowIdx + 1 < ui.session.input.rows.length) ui.session.input.activeRow = rowIdx + 1;
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
+  document.getElementById('btn-add-jrow')?.addEventListener('click', () => {
+    ui.session.input.rows.push({ account: '', side: 'haber', amount: '' });
+    ui.session.input.activeRow = ui.session.input.rows.length - 1;
+    render();
+  });
+
+  // Summary buttons
+  document.getElementById('btn-go-home')?.addEventListener('click', () => {
+    ui.session = null;
+    ui.screen = 'home';
+    ui.tab = 'ruta';
+    render();
+  });
+  document.getElementById('btn-more-practice')?.addEventListener('click', startPracticeSession);
+}
+
+// Handle Android hardware back button cleanly
+initNativeShell(() => {
+  if (ui.screen === 'session' || ui.screen === 'session-summary') {
+    ui.session = null;
+    ui.screen = state.placementDone ? 'home' : 'placement-intro';
+    render();
+    return true;
+  }
+  if (ui.screen === 'home' && ui.tab !== 'ruta') {
+    ui.tab = 'ruta';
+    render();
+    return true;
+  }
+  return false;
+});
+
+render();

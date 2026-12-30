@@ -1,0 +1,19 @@
+{
+  "name": "ACCOUNTI Studio — Contaduría Privada",
+  "short_name": "ACCOUNTI Studio",
+  "description": "Aprende Contaduría Privada paso a paso con base en NIIF para PYMES.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f8f7",
+  "theme_color": "#0f766e",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
