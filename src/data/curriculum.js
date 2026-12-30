@@ -116,154 +116,174 @@ export function buildCurriculum(profile) {
     {
       id: 'u1',
       number: 1,
-      title: 'Fundamentos NIIF para PYMES',
-      subtitle: 'Secciones 1, 2 y 4 · Elementos y Ecuación Contable',
-      badge: 'Inicial',
+      title: 'Contabilidad desde Cero',
+      subtitle: 'Guía visual paso a paso · Ideal para empezar sin saber nada',
+      badge: 'Nivel 1',
       lessons: [
         {
           id: 'u1-l1',
-          title: 'Los 5 Elementos Contables',
+          title: '¿Qué tienes y qué debes?',
           duration: '3 min',
           xp: 30,
           steps: [
             {
               type: 'concept',
-              tag: 'NIIF para PYMES · Sección 2',
-              title: 'El mapa de toda la contabilidad',
-              body: 'Toda transacción de una PYME cae en uno de 5 grandes grupos definidos por la Sección 2 de las NIIF para PYMES:',
-              bullets: [
-                '<strong>Activo:</strong> Recursos que la empresa controla (Efectivo, Inventarios, Equipo).',
-                '<strong>Pasivo:</strong> Deudas u obligaciones presentes (Cuentas por Pagar, Préstamos).',
-                '<strong>Patrimonio:</strong> Lo que pertenece a los socios (Capital Social, Utilidades).',
-                '<strong>Ingresos y Gastos:</strong> Miden si la PYME ganó o perdió en el periodo.'
-              ],
-              tip: 'Regla rápida: Activo, Pasivo y Patrimonio son la "foto" del negocio; Ingresos y Gastos son la "película" del periodo.'
+              tag: 'Guía Visual · Paso 1',
+              title: 'Imagina que abres tu primer negocio',
+              body: 'La contabilidad solo ordena 3 preguntas muy simples sobre un negocio: <strong>¿Qué tiene?</strong> (Activo), <strong>¿Qué debe?</strong> (Pasivo) y <strong>¿Qué es suyo de verdad?</strong> (Patrimonio).',
+              visualId: 'business-map',
+              bullets: [],
+              tip: 'Toca los botones Activo, Pasivo y Patrimonio arriba para ver ejemplos reales antes de practicar.'
             },
             {
               type: 'mcq',
-              prompt: 'Según la Sección 2 de NIIF para PYMES, ¿cómo se define un Activo?',
+              prompt: 'Imagina que abres una venta de batidos en el colegio y compras una licuadora para preparar las bebidas. Según la guía, ¿qué es esa licuadora?',
               options: [
-                'Un recurso controlado por la entidad del que se esperan beneficios económicos futuros',
-                'Cualquier deuda pendiente con proveedores o bancos',
-                'El dinero que retiran los socios al final del año',
-                'El impuesto que se cobra en cada factura de venta'
+                'Un ACTIVO (es algo con valor que el negocio tiene y usa)',
+                'Un PASIVO (porque es una deuda con un banco)',
+                'Un GASTO de alquiler',
+                'Una pérdida de dinero'
               ],
               correctIndex: 0,
-              explanation: 'Un Activo es un recurso controlado por la entidad, resultado de sucesos pasados, que generará beneficios económicos futuros.'
+              explanation: '¡Exacto! Todo lo que el negocio TIENE y controla (dinero, licuadora, productos para vender) es un ACTIVO.'
             },
             {
               type: 'classify',
-              prompt: 'Clasifica cada cuenta en su elemento de Situación Financiera:',
+              prompt: '¡Tu turno! Ordena cada elemento de la Cafetería de Sofía en Activo, Pasivo o Patrimonio:',
               categories: ['Activo', 'Pasivo', 'Patrimonio'],
               items: [
-                { label: 'Efectivo en Bancos', answer: 'Activo' },
-                { label: 'Préstamo Bancario por Pagar', answer: 'Pasivo' },
-                { label: 'Capital Social de los Socios', answer: 'Patrimonio' },
-                { label: 'Inventarios de Mercadería', answer: 'Activo' }
+                { label: 'Dinero en efectivo en la caja', answer: 'Activo' },
+                { label: 'Préstamo que debes devolver al banco', answer: 'Pasivo' },
+                { label: 'Ahorros propios que pusiste para abrir', answer: 'Patrimonio' },
+                { label: 'Mesas, sillas y licuadora del local', answer: 'Activo' }
               ],
-              explanation: 'Efectivo e Inventarios son recursos (Activos); Préstamo es deuda (Pasivo); Capital Social es aporte de los dueños (Patrimonio).'
-            },
-            {
-              type: 'classify',
-              prompt: 'Distingue entre Ingresos y Gastos (elementos de rendimiento):',
-              categories: ['Ingreso', 'Gasto'],
-              items: [
-                { label: 'Ventas de Servicios Profesionales', answer: 'Ingreso' },
-                { label: 'Alquiler del Local Comercial', answer: 'Gasto' },
-                { label: 'Salarios del Personal', answer: 'Gasto' },
-                { label: 'Intereses Ganados en Cuenta Bancaria', answer: 'Ingreso' }
-              ],
-              explanation: 'Las ventas e intereses ganados aumentan el patrimonio (Ingresos); alquileres y salarios lo disminuyen (Gastos).'
+              explanation: 'Dinero y equipo son lo que TIENES (Activo); el préstamo es lo que DEBES (Pasivo); tus ahorros aportados son lo TUYO (Patrimonio).'
             }
           ]
         },
         {
           id: 'u1-l2',
-          title: 'La Ecuación Contable',
-          duration: '4 min',
-          xp: 35,
+          title: 'Ingresos vs. Gastos: ¿Ganaste?',
+          duration: '3 min',
+          xp: 30,
           steps: [
             {
               type: 'concept',
-              tag: 'Regla de Oro',
-              title: 'Activo = Pasivo + Patrimonio',
-              body: 'Todo recurso que posee una PYME (Activo) fue financiado de dos formas posibles: con dinero de terceros (Pasivo) o con dinero de los socios (Patrimonio).',
-              bullets: [
-                `Si Activo sube en ${fmtMoney(1000, c)} por aporte del socio → Patrimonio sube en ${fmtMoney(1000, c)}.`,
-                `Si Activo sube en ${fmtMoney(1000, c)} por un préstamo → Pasivo sube en ${fmtMoney(1000, c)}.`,
-                '¡La balanza NUNCA puede quedar desequilibrada!'
-              ],
-              tip: 'Despeje útil: Patrimonio = Activo − Pasivo.'
-            },
-            {
-              type: 'equation',
-              prompt: `Una cafetería tiene Activos totales de ${fmtMoney(12000, c)} y Pasivos de ${fmtMoney(4500, c)}. Calcula su Patrimonio:`,
-              equation: { activo: 12000, pasivo: 4500, patrimonio: null },
-              answer: 7500,
-              choices: [7500, 16500, 8500, 4500],
-              explanation: `Patrimonio = Activo − Pasivo = 12,000 − 4,500 = ${fmtMoney(7500, c)}.`
-            },
-            {
-              type: 'equation',
-              prompt: `Si un negocio tiene Pasivos por ${fmtMoney(3200, c)} y Patrimonio por ${fmtMoney(6800, c)}, ¿a cuánto ascienden sus Activos?`,
-              equation: { activo: null, pasivo: 3200, patrimonio: 6800 },
-              answer: 10000,
-              choices: [10000, 3600, 9000, 11200],
-              explanation: `Activo = Pasivo + Patrimonio = 3,200 + 6,800 = ${fmtMoney(10000, c)}.`
+              tag: 'Guía Visual · Paso 2',
+              title: '¿Cómo saber si tu negocio ganó dinero?',
+              body: 'Además de lo que tienes y debes, cada día hay dinero que <strong>entra por tus ventas (Ingresos)</strong> y dinero que <strong>necesitas gastar para operar (Gastos)</strong>.',
+              visualId: 'profit-flow',
+              bullets: [],
+              tip: 'Prueba los botones "Día lento", "Día normal" y "¡Día récord!" para ver cómo cambia la ganancia.'
             },
             {
               type: 'mcq',
-              prompt: `La PYME compra una computadora por ${fmtMoney(1200, c)} pagando de contado en efectivo. ¿Qué ocurre con el total de Activos?`,
+              prompt: `Hoy vendiste ${fmtMoney(250, c)} en batidos (Ingresos) y gastaste ${fmtMoney(150, c)} en frutas, vasos y luz (Gastos). ¿Cuál fue el resultado del día?`,
               options: [
-                'El total de Activos no cambia (sube Equipo y baja Efectivo por igual monto)',
-                `El total de Activos aumenta en ${fmtMoney(1200, c)}`,
-                `Aumenta el Pasivo en ${fmtMoney(1200, c)}`,
-                `Disminuye el Patrimonio en ${fmtMoney(1200, c)}`
+                `Una GANANCIA (Utilidad) de ${fmtMoney(100, c)}`,
+                `Una PÉRDIDA de ${fmtMoney(100, c)}`,
+                `Una GANANCIA de ${fmtMoney(400, c)}`,
+                `No ganaste ni perdiste (${fmtMoney(0, c)})`
               ],
               correctIndex: 0,
-              explanation: 'Es una permutación de activos: Efectivo (−1,200) y Equipo de Cómputo (+1,200). El total de Activos sigue idéntico.'
+              explanation: `Ingresos (${fmtMoney(250, c)}) − Gastos (${fmtMoney(150, c)}) = Ganancia de ${fmtMoney(100, c)}.`
+            },
+            {
+              type: 'classify',
+              prompt: 'Clasifica estos movimientos diarios de la cafetería en Ingreso o Gasto:',
+              categories: ['Ingreso', 'Gasto'],
+              items: [
+                { label: 'Venta de batidos y café a clientes', answer: 'Ingreso' },
+                { label: 'Recibo de electricidad del local', answer: 'Gasto' },
+                { label: 'Pago de internet y limpieza', answer: 'Gasto' },
+                { label: 'Venta de sándwiches en el recreo', answer: 'Ingreso' }
+              ],
+              explanation: 'Las ventas generan entradas por tu trabajo (Ingresos); luz, internet y limpieza son consumos necesarios para operar (Gastos).'
             }
           ]
         },
         {
           id: 'u1-l3',
-          title: 'Corriente vs. No Corriente',
+          title: 'La Balanza Mágica',
+          duration: '4 min',
+          xp: 35,
+          steps: [
+            {
+              type: 'concept',
+              tag: 'Guía Visual · Ecuación Contable',
+              title: 'Activo = Pasivo + Patrimonio',
+              body: 'Todo lo que tiene un negocio salió de dos lados: <strong>dinero prestado (Pasivo)</strong> o <strong>dinero propio (Patrimonio)</strong>. Por eso la balanza SIEMPRE está en equilibrio.',
+              visualId: 'balance-scale',
+              bullets: [],
+              tip: 'Toca los pasos 1, 2 y 3 debajo de la balanza para ver en vivo por qué nunca se inclina.'
+            },
+            {
+              type: 'equation',
+              prompt: `La cafetería tiene Activos por ${fmtMoney(1000, c)} y debe un préstamo (Pasivo) de ${fmtMoney(400, c)}. ¿Cuánto es realmente tuyo (Patrimonio)?`,
+              equation: { activo: 1000, pasivo: 400, patrimonio: null },
+              answer: 600,
+              choices: [600, 1400, 400, 500],
+              explanation: `Para que la balanza cuadre: 400 + Patrimonio = 1,000 → Patrimonio = 1,000 − 400 = ${fmtMoney(600, c)}.`
+            },
+            {
+              type: 'equation',
+              prompt: `Si un emprendimiento tiene deudas (Pasivo) por ${fmtMoney(200, c)} y capital propio (Patrimonio) por ${fmtMoney(800, c)}, ¿cuánto suman sus Activos?`,
+              equation: { activo: null, pasivo: 200, patrimonio: 800 },
+              answer: 1000,
+              choices: [1000, 600, 800, 1200],
+              explanation: `Activo = Pasivo + Patrimonio = 200 + 800 = ${fmtMoney(1000, c)}.`
+            },
+            {
+              type: 'mcq',
+              prompt: `Tienes ${fmtMoney(800, c)} en Activos y compras una tablet para cobrar por ${fmtMoney(300, c)} pagando en efectivo. ¿Qué pasa con el total de Activos?`,
+              options: [
+                'Sigue igual en ' + fmtMoney(800, c) + ' (cambiaste dinero por una tablet)',
+                'Sube a ' + fmtMoney(1100, c),
+                'Baja a ' + fmtMoney(500, c),
+                'Aumenta tu deuda (Pasivo) en ' + fmtMoney(300, c)
+              ],
+              correctIndex: 0,
+              explanation: 'Solo cambiaste un Activo por otro: bajó Efectivo (−300) y subió Equipo (+300). La suma total del lado izquierdo sigue siendo exactamente ' + fmtMoney(800, c) + '.'
+            }
+          ]
+        },
+        {
+          id: 'u1-l4',
+          title: 'El Reloj de los 12 Meses',
           duration: '4 min',
           xp: 40,
           steps: [
             {
               type: 'concept',
-              tag: 'NIIF para PYMES · Sección 4.4–4.8',
-              title: 'El criterio de los 12 meses',
-              body: 'La Sección 4 de las NIIF para PYMES establece oficialmente dos categorías para activos y pasivos en el Estado de Situación Financiera:',
-              bullets: [
-                '<strong>Corriente:</strong> Se espera convertir en efectivo, vender o pagar dentro del ciclo normal o en <strong>≤ 12 meses</strong> (antes llamados <em>Activo circulante</em> y <em>Pasivo a corto plazo</em>).',
-                '<strong>No Corriente:</strong> Permanecerá en la empresa o vencerá en <strong>más de 12 meses</strong> (incluye el antiguo <em>Activo fijo</em> —hoy Propiedades, planta y equipo— además de intangibles y el antiguo <em>Pasivo a largo plazo</em>).'
-              ],
-              tip: 'En la práctica diaria aún escucharás "activo fijo" o "pasivo a largo plazo", pero en los Estados Financieros formales bajo NIIF para PYMES los encabezados oficiales son Corriente y No Corriente.'
+              tag: 'Guía Visual · NIIF Sección 4',
+              title: 'Corriente vs. No Corriente',
+              body: 'Las <strong>NIIF para PYMES (Sección 4)</strong> usan una regla facilísima para ordenar el balance: todo depende de si dura o se paga en <strong>menos o más de 12 meses</strong>.',
+              visualId: 'timeline-12m',
+              bullets: [],
+              tip: 'Recuerda: "Corriente" equivale a corto plazo / circulante; "No Corriente" incluye el antiguo "activo fijo" y las deudas a largo plazo.'
             },
             {
               type: 'classify',
-              prompt: 'Clasifica estos Activos según la Sección 4 de NIIF para PYMES:',
+              prompt: 'Usa la regla de los 12 meses para clasificar estos Activos:',
               categories: ['Activo Corriente', 'Activo No Corriente'],
               items: [
-                { label: 'Cuentas por Cobrar a 30 días', answer: 'Activo Corriente' },
-                { label: 'Vehículo de Reparto (uso 5 años)', answer: 'Activo No Corriente' },
-                { label: 'Inventarios para la venta', answer: 'Activo Corriente' },
-                { label: 'Mobiliario y Equipo de Oficina', answer: 'Activo No Corriente' }
+                { label: 'Dinero en efectivo en caja (hoy)', answer: 'Activo Corriente' },
+                { label: 'Computadora del negocio (dura 4 años)', answer: 'Activo No Corriente' },
+                { label: 'Productos para vender esta semana', answer: 'Activo Corriente' },
+                { label: 'Moto de entregas (dura 5 años)', answer: 'Activo No Corriente' }
               ],
-              explanation: 'Cuentas por cobrar a 30 días e Inventarios rotan en corto plazo (Corrientes); Vehículos y Mobiliario son Propiedades, planta y equipo (No Corrientes).'
+              explanation: 'Efectivo y productos rotan en días o meses (Corriente ≤ 12 meses); computadora y moto duran varios años (No Corriente > 12 meses).'
             },
             {
               type: 'classify',
-              prompt: 'Ahora clasifica estos Pasivos en Corrientes o No Corrientes:',
+              prompt: 'Ahora clasifica estas deudas (Pasivos) con la misma regla de 12 meses:',
               categories: ['Pasivo Corriente', 'Pasivo No Corriente'],
               items: [
-                { label: 'Cuentas por Pagar a Proveedores (45 días)', answer: 'Pasivo Corriente' },
-                { label: 'Préstamo Hipotecario a 10 años', answer: 'Pasivo No Corriente' },
-                { label: `${vatName} por Pagar (vence el próximo mes)`, answer: 'Pasivo Corriente' }
+                { label: 'Factura de proveedor (vence en 30 días)', answer: 'Pasivo Corriente' },
+                { label: 'Préstamo bancario (a pagar en 5 años)', answer: 'Pasivo No Corriente' },
+                { label: `${vatName} por pagar el próximo mes`, answer: 'Pasivo Corriente' }
               ],
-              explanation: 'Proveedores a 45 días e impuestos mensuales son obligaciones de corto plazo (Corrientes); la hipoteca a 10 años es No Corriente.'
+              explanation: 'Deudas a 30 días o del próximo mes son Pasivo Corriente; un préstamo a 5 años es Pasivo No Corriente.'
             }
           ]
         }

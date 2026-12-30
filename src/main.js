@@ -24,6 +24,7 @@ import {
   getMascotInfo,
   renderMascotSVG
 } from './lib/mascot.js';
+import { renderVisualGuide } from './lib/visuals.js';
 import {
   initNativeShell,
   isNativeAndroid,
@@ -323,18 +324,18 @@ function finishSession() {
     const score = s.correctCount;
     let level = 'inicial';
     let bonusXp = 25;
-    let unlockedMsg = 'Comenzarás en Unidad 1: Fundamentos NIIF para PYMES.';
+    let unlockedMsg = 'Comenzarás en Unidad 1: Contabilidad desde Cero (con guías visuales paso a paso).';
     const autoComplete = [];
 
     if (score >= 5) {
       level = 'avanzado';
       bonusXp = 150;
-      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u2-l1', 'u2-l2', 'u2-l3');
+      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4', 'u2-l1', 'u2-l2', 'u2-l3');
       unlockedMsg = '¡Dominas las bases! Desbloqueamos Unidad 3 (Impuestos y Cuentas T) y puedes repasar Unidades 1 y 2 cuando gustes.';
     } else if (score >= 3) {
       level = 'intermedio';
       bonusXp = 80;
-      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3');
+      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4');
       unlockedMsg = '¡Buen nivel base! Completamos Unidad 1 y arrancamos en Unidad 2: Partida Doble y Asientos.';
     }
 
@@ -830,6 +831,7 @@ function renderStepBody(step) {
   const { c } = getTaxCtx(state.profile);
 
   if (step.type === 'concept') {
+    const hasBullets = Array.isArray(step.bullets) && step.bullets.length > 0;
     return `
       <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
         <div style="display:flex; align-items:center; gap:10px;">
@@ -838,9 +840,12 @@ function renderStepBody(step) {
         </div>
         <h1>${esc(step.title)}</h1>
         <p class="text-sm muted">${step.body}</p>
-        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
-          ${step.bullets.map((b) => `<div class="text-sm">• ${b}</div>`).join('')}
-        </div>
+        ${step.visualId ? renderVisualGuide(step.visualId, s.input, c) : ''}
+        ${hasBullets ? `
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            ${step.bullets.map((b) => `<div class="text-sm">• ${b}</div>`).join('')}
+          </div>
+        ` : ''}
         ${step.tip ? `<div class="tip-box"><strong>Tip NIIF:</strong> ${esc(step.tip)}</div>` : ''}
       </div>
     `;
@@ -1427,6 +1432,13 @@ function bindEvents() {
 
   document.getElementById('btn-check-step')?.addEventListener('click', handleCheckStep);
   document.getElementById('btn-next-step')?.addEventListener('click', advanceSessionStep);
+
+  document.querySelectorAll('.v-ctrl').forEach((b) => b.addEventListener('click', () => {
+    if (!ui.session) return;
+    ui.session.input[b.dataset.vkey] = b.dataset.vval;
+    triggerFeedback('tap', state.settings);
+    render();
+  }));
 
   document.querySelectorAll('.mcq-btn').forEach((b) => b.addEventListener('click', () => {
     ui.session.input.selectedIndex = Number(b.dataset.mcq);
