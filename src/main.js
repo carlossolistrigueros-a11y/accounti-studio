@@ -25,6 +25,8 @@ import {
   renderMascotSVG
 } from './lib/mascot.js';
 import { renderVisualGuide } from './lib/visuals.js';
+import { buildComics, renderComicPanelSVG } from './data/comics.js';
+import { renderUnitInfographic } from './lib/infographics.js';
 import {
   initNativeShell,
   isNativeAndroid,
@@ -36,7 +38,9 @@ let state = loadState();
 
 let ui = {
   screen: state.onboarded ? (state.placementDone ? 'home' : 'placement-intro') : 'onboarding',
-  tab: 'ruta', // 'ruta' | 'practica' | 'glosario' | 'perfil'
+  tab: 'ruta', // 'ruta' | 'practica' | 'comics' | 'glosario' | 'perfil'
+  activeComicId: null,
+  activeInfographicUnitId: null,
   glossaryFilter: 'Todos',
   glossarySearch: '',
   session: null,
@@ -68,10 +72,13 @@ const ICONS = {
   bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>`,
   check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
   x: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  back: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
   lock: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
   play: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
   ruta: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
   practica: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>`,
+  comics: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>`,
+  infographic: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>`,
   glosario: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
   perfil: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
 };
@@ -361,7 +368,20 @@ function finishSession() {
     state.progress.xp += xpEarned;
     state.progress.hearts = state.progress.maxHearts;
     saveState(state);
-    s.summary = { kind: 'lesson', title: s.title, correct: s.correctCount, total: s.exerciseCount, xpEarned };
+
+    const units = buildCurriculum(state.profile);
+    const unit = units.find((u) => u.lessons.some((l) => l.id === s.lessonId));
+    const unitCompleted = unit && unit.lessons.every((l) => isLessonCompleted(l.id));
+
+    s.summary = {
+      kind: 'lesson',
+      title: s.title,
+      correct: s.correctCount,
+      total: s.exerciseCount,
+      xpEarned,
+      completedUnitId: unitCompleted ? unit.id : null,
+      completedUnitNumber: unitCompleted ? unit.number : null
+    };
     ui.screen = 'session-summary';
     render();
     return;
@@ -545,6 +565,7 @@ function renderBottomNav() {
   const items = [
     { id: 'ruta', label: 'Ruta', icon: ICONS.ruta },
     { id: 'practica', label: 'Práctica', icon: ICONS.practica },
+    { id: 'comics', label: 'Cómics', icon: ICONS.comics },
     { id: 'glosario', label: 'Glosario', icon: ICONS.glosario },
     { id: 'perfil', label: 'Perfil', icon: ICONS.perfil }
   ];
@@ -595,6 +616,7 @@ function renderRutaTab() {
 
     ${units.map((u) => {
       const unitDone = u.lessons.filter((l) => isLessonCompleted(l.id)).length;
+      const unitCompleted = unitDone === u.lessons.length;
       return `
         <section class="card-flush pop-in">
           <div class="unit-header">
@@ -630,10 +652,122 @@ function renderRutaTab() {
                 </button>
               `;
             }).join('')}
+
+            <button data-open-infographic="${u.id}" class="open-infographic-btn unit-info-btn ${unitCompleted ? 'completed' : ''}">
+              <span style="display:flex; align-items:center; gap:8px;">
+                ${ICONS.infographic}
+                <span>Infografía Resumen · Unidad ${u.number}</span>
+              </span>
+              <span class="text-xs">${unitCompleted ? 'Desbloqueada ✓' : 'Ver guía →'}</span>
+            </button>
           </div>
         </section>
       `;
     }).join('')}
+  `;
+}
+
+function renderComicsTab() {
+  const comics = buildComics(state.profile);
+  const readList = state.progress.readComics || [];
+
+  return `
+    <section class="card pop-in" style="display:flex; align-items:center; gap:12px;">
+      ${renderMascotSVG(state.profile.gender, state.profile.accentColor, 'happy', 62)}
+      <div>
+        <div class="section-label">Historietas de la Vida Real</div>
+        <h1 style="margin-top:2px;">Cómics Contables</h1>
+        <p class="text-xs muted" style="margin-top:2px;">
+          Aprende cómo funciona la contabilidad en situaciones reales. Leídos: <strong>${readList.length}/${comics.length}</strong>.
+        </p>
+      </div>
+    </section>
+
+    ${comics.map((co) => {
+      const isRead = readList.includes(co.id);
+      return `
+        <button data-open-comic="${co.id}" class="open-comic-btn comic-card pop-in ${isRead ? 'read' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%;">
+            <span class="tag-badge ${isRead ? 'success' : ''}">${esc(co.episode)} · ${esc(co.tag)}</span>
+            <span class="text-xs muted tabular" style="font-weight:700;">${isRead ? 'Leído ✓' : `+${co.xp} XP`}</span>
+          </div>
+          <h2 style="margin-top:2px;">${esc(co.title)}</h2>
+          <p class="text-xs muted">${esc(co.subtitle)}</p>
+          <div style="font-size:12px; font-weight:800; color:var(--primary); margin-top:2px;">Leer historieta (4 viñetas) →</div>
+        </button>
+      `;
+    }).join('')}
+  `;
+}
+
+function renderComicReader() {
+  const comics = buildComics(state.profile);
+  const comic = comics.find((c) => c.id === ui.activeComicId) || comics[0];
+  const readList = state.progress.readComics || [];
+  const isRead = readList.includes(comic.id);
+
+  return `
+    <div class="app-shell">
+      <header class="top-bar">
+        <button id="btn-close-comic" aria-label="Volver a cómics" style="background:none; border:none; padding:6px; cursor:pointer; color:var(--text); display:flex; align-items:center; gap:4px; font-weight:700;">
+          ${ICONS.back}
+          <span class="text-sm">Cómics</span>
+        </button>
+        <span class="tag-badge neutral">${esc(comic.episode)}</span>
+      </header>
+
+      <main class="main-scroll" style="padding-bottom: calc(36px + var(--safe-bottom));">
+        <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
+          <div>
+            <span class="tag-badge">${esc(comic.tag)}</span>
+            <h1 style="margin-top:6px;">${esc(comic.title)}</h1>
+            <p class="text-xs muted" style="margin-top:2px;">${esc(comic.subtitle)}</p>
+          </div>
+
+          ${comic.panels.map((p, idx) => `
+            <article class="comic-panel">
+              <div class="comic-caption">${idx + 1}. ${esc(p.caption)}</div>
+              ${renderComicPanelSVG(p, state.profile)}
+              <div class="comic-bubble">
+                <div class="comic-speaker">${esc(p.speaker)}</div>
+                <div>"${esc(p.bubble)}"</div>
+              </div>
+            </article>
+          `).join('')}
+
+          <div class="comic-moral">
+            <strong style="color:var(--primary);">Moraleja Contable (NIIF para PYMES)</strong>
+            <p class="text-sm">${esc(comic.moral)}</p>
+          </div>
+
+          ${!isRead
+            ? `<button id="btn-mark-comic-read" data-comic-id="${comic.id}" data-comic-xp="${comic.xp}" class="btn btn-success btn-full">¡Entendido! Marcar como leído (+${comic.xp} XP)</button>`
+            : `<button id="btn-close-comic-bottom" class="btn btn-primary btn-full">Volver a los Cómics</button>`}
+        </div>
+      </main>
+    </div>
+  `;
+}
+
+function renderInfographicView() {
+  const info = renderUnitInfographic(ui.activeInfographicUnitId || 'u1', state.profile);
+  return `
+    <div class="app-shell">
+      <header class="top-bar">
+        <button id="btn-close-infographic" aria-label="Volver a la ruta" style="background:none; border:none; padding:6px; cursor:pointer; color:var(--text); display:flex; align-items:center; gap:4px; font-weight:700;">
+          ${ICONS.back}
+          <span class="text-sm">Ruta</span>
+        </button>
+        <span class="tag-badge">Unidad ${info.unitNumber}</span>
+      </header>
+
+      <main class="main-scroll" style="padding-bottom: calc(36px + var(--safe-bottom));">
+        <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
+          ${info.html}
+          <button id="btn-close-infographic-bottom" class="btn btn-primary btn-full">Volver a la Ruta</button>
+        </div>
+      </main>
+    </div>
   `;
 }
 
@@ -1179,6 +1313,12 @@ function renderSessionSummary() {
             <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--primary);">+${sum.xpEarned} XP</div><div class="text-xs muted">Experiencia</div></div>
             <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--success);">${acc}%</div><div class="text-xs muted">Precisión (${sum.correct}/${sum.total})</div></div>
           </div>
+          ${sum.completedUnitId ? `
+            <button data-open-infographic="${sum.completedUnitId}" class="open-infographic-btn btn btn-success btn-full">
+              ${ICONS.infographic}
+              <span>Ver Infografía · Unidad ${sum.completedUnitNumber}</span>
+            </button>
+          ` : ''}
           <button id="btn-go-home" class="btn btn-primary btn-full">Volver a la Ruta</button>
           ${sum.kind === 'practice' ? `<button id="btn-more-practice" class="btn btn-secondary btn-full">Otra ronda de 3 ejercicios</button>` : ''}
         </div>
@@ -1193,9 +1333,11 @@ function renderHome() {
       ? renderRutaTab()
       : ui.tab === 'practica'
         ? renderPracticaTab()
-        : ui.tab === 'glosario'
-          ? renderGlosarioTab()
-          : renderPerfilTab();
+        : ui.tab === 'comics'
+          ? renderComicsTab()
+          : ui.tab === 'glosario'
+            ? renderGlosarioTab()
+            : renderPerfilTab();
 
   return `
     <div class="app-shell">
@@ -1234,6 +1376,8 @@ function render() {
   else if (ui.screen === 'placement-intro') root.innerHTML = renderPlacementIntro();
   else if (ui.screen === 'session') root.innerHTML = renderSession();
   else if (ui.screen === 'session-summary') root.innerHTML = renderSessionSummary();
+  else if (ui.screen === 'comic-reader') root.innerHTML = renderComicReader();
+  else if (ui.screen === 'infographic') root.innerHTML = renderInfographicView();
   else root.innerHTML = renderHome();
   bindEvents();
 }
@@ -1542,10 +1686,80 @@ function bindEvents() {
     render();
   });
   document.getElementById('btn-more-practice')?.addEventListener('click', startPracticeSession);
+
+  // Comics navigation & XP reward
+  document.querySelectorAll('.open-comic-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.activeComicId = btn.dataset.openComic;
+      ui.screen = 'comic-reader';
+      triggerFeedback('tap', state.settings);
+      render();
+      window.scrollTo({ top: 0 });
+    });
+  });
+
+  const closeComic = () => {
+    ui.activeComicId = null;
+    ui.screen = 'home';
+    ui.tab = 'comics';
+    render();
+    window.scrollTo({ top: 0 });
+  };
+  document.getElementById('btn-close-comic')?.addEventListener('click', closeComic);
+  document.getElementById('btn-close-comic-bottom')?.addEventListener('click', closeComic);
+
+  document.getElementById('btn-mark-comic-read')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.comicId;
+    const xp = Number(e.currentTarget.dataset.comicXp) || 15;
+    if (!Array.isArray(state.progress.readComics)) state.progress.readComics = [];
+    if (!state.progress.readComics.includes(id)) {
+      state.progress.readComics.push(id);
+      state.progress.xp += xp;
+      saveState(state);
+      triggerFeedback('complete', state.settings);
+    }
+    closeComic();
+  });
+
+  // Unit Infographics navigation
+  document.querySelectorAll('.open-infographic-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.session = null;
+      ui.activeInfographicUnitId = btn.dataset.openInfographic;
+      ui.screen = 'infographic';
+      triggerFeedback('tap', state.settings);
+      render();
+      window.scrollTo({ top: 0 });
+    });
+  });
+
+  const closeInfographic = () => {
+    ui.activeInfographicUnitId = null;
+    ui.screen = 'home';
+    ui.tab = 'ruta';
+    render();
+    window.scrollTo({ top: 0 });
+  };
+  document.getElementById('btn-close-infographic')?.addEventListener('click', closeInfographic);
+  document.getElementById('btn-close-infographic-bottom')?.addEventListener('click', closeInfographic);
 }
 
 // Handle Android hardware back button cleanly
 initNativeShell(() => {
+  if (ui.screen === 'comic-reader') {
+    ui.activeComicId = null;
+    ui.screen = 'home';
+    ui.tab = 'comics';
+    render();
+    return true;
+  }
+  if (ui.screen === 'infographic') {
+    ui.activeInfographicUnitId = null;
+    ui.screen = 'home';
+    ui.tab = 'ruta';
+    render();
+    return true;
+  }
   if (ui.screen === 'session' || ui.screen === 'session-summary') {
     ui.session = null;
     ui.screen = state.placementDone ? 'home' : 'placement-intro';

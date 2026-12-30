@@ -17,6 +17,8 @@ Construida con **Vite + Capacitor 7 (Android nativo)** y soporte **PWA offline**
   3. Impuesto al Valor Agregado dinámico y Mayorización (Débito/Crédito Fiscal, Cuentas T, Balance de Comprobación).
   4. Estados Financieros NIIF para PYMES (Estado del Resultado Integral con Impuesto de Renta, Estado de Situación Financiera y caso integral).
 - **Ejercicios prácticos estilo Mimo:** constructor interactivo de **Asientos de Diario** con cuadre `Debe = Haber` en vivo y fichas táctiles de montos, clasificación de cuentas, ecuación contable, Cuentas T y Estados Financieros.
+- **Cómics contables de la vida real:** pestaña dedicada con 4 historietas ilustradas de 4 viñetas protagonizadas por tu mascota y casos reales (ventas al fiado, separación del IVA/IGV, compra de equipo vs. gasto y solicitud de préstamo bancario).
+- **Infografías resumen por unidad:** al final de cada una de las 4 unidades se accede a una infografía visual completa que sintetiza fórmulas, gráficos y reglas NIIF para PYMES con tus tasas de impuestos aplicadas.
 - **Experiencia nativa Android:** barra de navegación inferior, soporte de botón físico *Atrás*, vibración háptica (`@capacitor/haptics`), barra de estado tematizada (`@capacitor/status-bar`), modo oscuro automático y funcionamiento **100% offline**.
 
 ---

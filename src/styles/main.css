@@ -191,10 +191,10 @@ button, input, select {
   z-index: 30;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 6px 8px calc(8px + var(--safe-bottom));
+  padding: 6px 6px calc(8px + var(--safe-bottom));
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
 }
 
 .nav-item {
@@ -810,5 +810,135 @@ p { margin: 0; }
   flex-direction: column;
   gap: 3px;
 }
+
+/* Unit Infographic Button & Poster */
+.unit-info-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 800;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.14s ease;
+}
+
+.unit-info-btn:active { transform: translateY(2px); }
+
+.unit-info-btn.completed {
+  border-style: solid;
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.infographic-poster {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.info-banner {
+  padding: 18px 16px;
+  text-align: center;
+}
+
+.info-block {
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.info-block-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+
+.info-formula {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* Real-Life Accounting Comics */
+.comic-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.comic-card:active { transform: translateY(2px); }
+.comic-card.read { border-color: var(--success); }
+
+.comic-panel {
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.comic-caption {
+  padding: 7px 12px;
+  background: #fef9c3;
+  color: #713f12;
+  font-size: 12px;
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--border);
+}
+
+.comic-bubble {
+  padding: 11px 13px;
+  background: var(--surface);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.comic-speaker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+  margin-bottom: 3px;
+}
+
+.comic-moral {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  border: 1.5px solid var(--primary);
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 
 
