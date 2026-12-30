@@ -9,14 +9,19 @@ export function isNativeAndroid() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
-export async function initNativeShell(onBackPress) {
+export async function updateNativeStatusBarColor(hexColor) {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await StatusBar.setStyle({ style: Style.Dark });
+    await StatusBar.setBackgroundColor({ color: hexColor || '#0f766e' });
+  } catch {
+    // StatusBar unavailable on some setups
+  }
+}
+
+export async function initNativeShell(onBackPress, initialColor = '#0f766e') {
   if (Capacitor.isNativePlatform()) {
-    try {
-      await StatusBar.setStyle({ style: Style.Dark });
-      await StatusBar.setBackgroundColor({ color: '#0f766e' });
-    } catch {
-      // StatusBar unavailable on some setups
-    }
+    await updateNativeStatusBarColor(initialColor);
 
     try {
       App.addListener('backButton', ({ canGoBack }) => {

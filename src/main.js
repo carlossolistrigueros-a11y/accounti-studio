@@ -18,7 +18,18 @@ import {
   resetStorage,
   saveState
 } from './lib/storage.js';
-import { initNativeShell, isNativeAndroid, triggerFeedback } from './lib/native.js';
+import {
+  COLOR_THEMES,
+  applyAccentColor,
+  getMascotInfo,
+  renderMascotSVG
+} from './lib/mascot.js';
+import {
+  initNativeShell,
+  isNativeAndroid,
+  triggerFeedback,
+  updateNativeStatusBarColor
+} from './lib/native.js';
 
 let state = loadState();
 
@@ -32,13 +43,21 @@ let ui = {
   profileSavedNotice: false
 };
 
-function applyTheme() {
+function getActiveAccentColor() {
+  return ui.screen === 'onboarding'
+    ? ui.draft.accentColor || '#0f766e'
+    : state.profile.accentColor || '#0f766e';
+}
+
+function applyThemeAndColor() {
   const t = state.settings.theme || 'system';
   if (t === 'light' || t === 'dark') {
     document.documentElement.setAttribute('data-theme', t);
   } else {
     document.documentElement.removeAttribute('data-theme');
   }
+  const color = applyAccentColor(getActiveAccentColor());
+  updateNativeStatusBarColor(color);
 }
 
 const ICONS = {
@@ -50,7 +69,6 @@ const ICONS = {
   x: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   lock: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
   play: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
-  trophy: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
   ruta: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
   practica: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>`,
   glosario: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
@@ -77,6 +95,52 @@ function isLessonUnlocked(id) {
 function getNextLessonId() {
   const all = getAllLessonsFlat();
   return (all.find((l) => !isLessonCompleted(l.id)) || all[all.length - 1]).id;
+}
+
+// ==================== REUSABLE PICKER MARKUP ====================
+
+function renderColorPickerHTML(currentHex, prefix) {
+  return `
+    <div class="color-grid">
+      ${COLOR_THEMES.map((ct) => {
+        const active = ct.hex.toLowerCase() === (currentHex || '').toLowerCase();
+        return `
+          <button
+            type="button"
+            data-color-prefix="${prefix}"
+            data-color-hex="${ct.hex}"
+            title="${esc(ct.name)}"
+            aria-label="Color ${esc(ct.name)}"
+            class="color-swatch ${active ? 'active' : ''}"
+            style="background:${ct.hex}; color:#fff;"
+          >
+            ${active ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+          </button>
+        `;
+      }).join('')}
+      <label class="color-custom-wrap" title="Elegir color personalizado">
+        <input id="${prefix}-custom-color" type="color" value="${esc(currentHex || '#0f766e')}" />
+        <span>Otro</span>
+      </label>
+    </div>
+  `;
+}
+
+function renderGenderPickerHTML(currentGender, accentColor, prefix) {
+  return `
+    <div class="gender-grid">
+      <button type="button" data-gender-prefix="${prefix}" data-gender-val="male" class="gender-card ${currentGender === 'male' ? 'active' : ''}">
+        ${renderMascotSVG('male', accentColor, 'idle', 64)}
+        <strong class="text-sm">Hombre</strong>
+        <span class="text-xs muted">Bolígrafo con bigote</span>
+      </button>
+      <button type="button" data-gender-prefix="${prefix}" data-gender-val="female" class="gender-card ${currentGender === 'female' ? 'active' : ''}">
+        ${renderMascotSVG('female', accentColor, 'idle', 64)}
+        <strong class="text-sm">Mujer</strong>
+        <span class="text-xs muted">Lapicero cola de Barbie</span>
+      </button>
+    </div>
+  `;
 }
 
 // ==================== SESSION LOGIC ====================
@@ -315,13 +379,14 @@ function finishSession() {
 
 function renderOnboarding() {
   const d = ui.draft;
+  const mascot = getMascotInfo(d.gender);
   const countryOpts = COUNTRIES.map((co) => `<option value="${co.code}" ${co.code === d.countryCode ? 'selected' : ''}>${esc(co.name)}</option>`).join('');
   const currencyOpts = CURRENCIES.map((cu) => `<option value="${esc(cu.symbol)}" ${cu.symbol === d.currency ? 'selected' : ''}>${esc(cu.label)}</option>`).join('');
 
   return `
     <div class="app-shell">
       <div class="main-scroll" style="padding-bottom: 28px; padding-top: calc(18px + var(--safe-top));">
-        <div class="card pop-in" style="display:flex; flex-direction:column; gap:18px;">
+        <div class="card pop-in" style="display:flex; flex-direction:column; gap:16px;">
           <div class="brand-row">
             <div class="brand-icon" style="width:44px; height:44px; border-radius:14px;">${ICONS.logo}</div>
             <div>
@@ -330,12 +395,32 @@ function renderOnboarding() {
             </div>
           </div>
 
+          <!-- Live Mascot Welcome Preview -->
+          <div class="mascot-banner">
+            <span class="mascot-float">${renderMascotSVG(d.gender, d.accentColor, 'happy', 76)}</span>
+            <div style="min-width:0;">
+              <div class="section-label">Tu mascota · ${esc(mascot.name)}</div>
+              <p class="text-sm" style="font-weight:700; margin-top:2px;">${esc(mascot.title)}</p>
+              <p class="text-xs muted" style="margin-top:2px;">${esc(mascot.greeting)}</p>
+            </div>
+          </div>
+
           <form id="onboarding-form" style="display:flex; flex-direction:column; gap:14px;">
-            <div class="section-label">1. Perfil del estudiante</div>
+            <div class="section-label">1. Tu perfil y mascota</div>
 
             <div class="field">
               <label for="ob-name">Nombre completo *</label>
               <input id="ob-name" class="input" type="text" required placeholder="Ej. Carlos Solís" value="${esc(d.name)}" />
+            </div>
+
+            <div class="field">
+              <label>¿Quién se inscribe? (elige tu mascota)</label>
+              ${renderGenderPickerHTML(d.gender, d.accentColor, 'ob')}
+            </div>
+
+            <div class="field">
+              <label>Color de tu app</label>
+              ${renderColorPickerHTML(d.accentColor, 'ob')}
             </div>
 
             <div class="grid-2">
@@ -392,6 +477,7 @@ function renderOnboarding() {
 
 function renderPlacementIntro() {
   const p = state.profile;
+  const mascot = getMascotInfo(p.gender);
   return `
     <div class="app-shell">
       <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
@@ -404,11 +490,14 @@ function renderPlacementIntro() {
             <span class="tag-badge neutral">${esc(p.countryName)}</span>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            <h1>¡Hola, ${esc(p.name.split(' ')[0])}!</h1>
-            <p class="text-sm muted">
-              Realiza un <strong>test introductorio de 5 preguntas</strong> para ubicarte en tu nivel ideal dentro de NIIF para PYMES, o comienza paso a paso desde cero.
-            </p>
+          <div class="mascot-banner">
+            <span class="mascot-float">${renderMascotSVG(p.gender, p.accentColor, 'happy', 80)}</span>
+            <div>
+              <h1>¡Hola, ${esc(p.name.split(' ')[0])}!</h1>
+              <p class="text-xs muted" style="margin-top:4px;">
+                Soy <strong>${esc(mascot.name)}</strong>. Hagamos un test rápido de 5 preguntas para ubicar tu nivel en NIIF para PYMES.
+              </p>
+            </div>
           </div>
 
           <div style="padding:12px; border-radius:12px; background:var(--surface-alt); border:1px solid var(--border); font-size:12.5px; display:flex; flex-direction:column; gap:4px;">
@@ -478,16 +567,23 @@ function renderRutaTab() {
   const nextId = getNextLessonId();
   const nextLesson = all.find((l) => l.id === nextId);
   const rank = getRankInfo(state.progress.xp);
+  const mascot = getMascotInfo(state.profile.gender);
   const levelLabel = state.placementLevel === 'avanzado' ? 'Avanzado' : state.placementLevel === 'intermedio' ? 'Intermedio' : 'Inicial';
 
   return `
     <section class="card pop-in" style="display:flex; flex-direction:column; gap:12px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div>
-          <h1>Hola, ${esc(state.profile.name.split(' ')[0])}</h1>
-          <div class="text-xs muted">Nivel ${rank.level}: ${esc(rank.title)} · Ubicación ${levelLabel}</div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span class="mascot-float">${renderMascotSVG(state.profile.gender, state.profile.accentColor, pct === 100 ? 'celebrate' : 'idle', 70)}</span>
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <h1>Hola, ${esc(state.profile.name.split(' ')[0])}</h1>
+            <span class="tag-badge tabular">${pct}%</span>
+          </div>
+          <div class="text-xs muted" style="margin-top:2px;">Nivel ${rank.level}: ${esc(rank.title)} · ${levelLabel}</div>
+          <div class="text-xs" style="margin-top:4px; color:var(--primary); font-weight:700;">
+            ${esc(mascot.name)}: "${done === all.length ? '¡Completaste toda la ruta!' : '¡Sigamos con tu próxima lección!'}"
+          </div>
         </div>
-        <span class="tag-badge tabular">${pct}%</span>
       </div>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
       <button data-start-lesson="${nextLesson.id}" class="start-lesson-btn btn btn-primary btn-full">
@@ -541,13 +637,16 @@ function renderRutaTab() {
 }
 
 function renderPracticaTab() {
-  const { vatName, vatRate, incomeTaxName, incomeTaxRate, currency } = state.profile;
+  const { vatName, vatRate, incomeTaxName, incomeTaxRate, currency, gender, accentColor } = state.profile;
   return `
     <section class="card pop-in" style="display:flex; flex-direction:column; gap:14px;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-        <div>
-          <div class="section-label">Entrenamiento Infinito</div>
-          <h1 style="margin-top:4px;">Práctica Libre</h1>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          ${renderMascotSVG(gender, accentColor, 'idle', 58)}
+          <div>
+            <div class="section-label">Entrenamiento Infinito</div>
+            <h1 style="margin-top:2px;">Práctica Libre</h1>
+          </div>
         </div>
         <div style="text-align:right;">
           <div class="tabular" style="font-size:22px; font-weight:800; color:var(--primary); line-height:1;">${state.progress.practiceSolved}</div>
@@ -616,6 +715,7 @@ function renderPerfilTab() {
   const p = state.profile;
   const age = computeAge(p.birthDate);
   const rank = getRankInfo(state.progress.xp);
+  const mascot = getMascotInfo(p.gender);
   const countryOpts = COUNTRIES.map((co) => `<option value="${co.code}" ${co.code === p.countryCode ? 'selected' : ''}>${esc(co.name)}</option>`).join('');
   const currencyOpts = CURRENCIES.map((cu) => `<option value="${esc(cu.symbol)}" ${cu.symbol === p.currency ? 'selected' : ''}>${esc(cu.label)}</option>`).join('');
 
@@ -624,17 +724,35 @@ function renderPerfilTab() {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div class="section-label">Nivel ${rank.level} · ${esc(rank.title)}</div>
-          <h1 style="margin-top:2px;">Perfil e Impuestos</h1>
+          <h1 style="margin-top:2px;">Perfil, Color y Mascota</h1>
         </div>
         <span class="tag-badge neutral">${isNativeAndroid() ? 'Android App' : 'Web / PWA'}</span>
       </div>
 
-      ${ui.profileSavedNotice ? `<div class="feedback-banner ok"><strong style="color:var(--success)">Cambios guardados.</strong> Los ejercicios se actualizaron con tu nueva configuración.</div>` : ''}
+      <div class="mascot-banner">
+        <span class="mascot-float">${renderMascotSVG(p.gender, p.accentColor, 'happy', 70)}</span>
+        <div>
+          <div style="font-weight:800; font-size:14px;">${esc(mascot.name)}</div>
+          <div class="text-xs muted">${esc(mascot.title)}</div>
+        </div>
+      </div>
+
+      ${ui.profileSavedNotice ? `<div class="feedback-banner ok"><strong style="color:var(--success)">Cambios guardados.</strong> Tu perfil, mascota y tasas se actualizaron.</div>` : ''}
 
       <form id="profile-form" style="display:flex; flex-direction:column; gap:12px;">
         <div class="field">
           <label for="st-name">Nombre</label>
           <input id="st-name" class="input" type="text" required value="${esc(p.name)}" />
+        </div>
+
+        <div class="field">
+          <label>Mascota</label>
+          ${renderGenderPickerHTML(p.gender, p.accentColor, 'st')}
+        </div>
+
+        <div class="field">
+          <label>Color de la app</label>
+          ${renderColorPickerHTML(p.accentColor, 'st')}
         </div>
 
         <div class="grid-2">
@@ -676,7 +794,7 @@ function renderPerfilTab() {
         </div>
 
         <div class="field">
-          <label for="st-theme">Apariencia</label>
+          <label for="st-theme">Modo de pantalla</label>
           <select id="st-theme" class="select">
             <option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Automático (tema del teléfono)</option>
             <option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Claro</option>
@@ -698,7 +816,7 @@ function renderPerfilTab() {
       </form>
 
       <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
-        <span class="text-xs muted">Ecosistema ACCOUNTI · v1.0</span>
+        <span class="text-xs muted">Ecosistema ACCOUNTI · v1.1</span>
         <button id="btn-reset-all" type="button" class="btn-danger-link">Reiniciar progreso</button>
       </div>
     </section>
@@ -714,7 +832,10 @@ function renderStepBody(step) {
   if (step.type === 'concept') {
     return `
       <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
-        <span class="tag-badge" style="align-self:flex-start;">${esc(step.tag)}</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          ${renderMascotSVG(state.profile.gender, state.profile.accentColor, 'idle', 54)}
+          <span class="tag-badge">${esc(step.tag)}</span>
+        </div>
         <h1>${esc(step.title)}</h1>
         <p class="text-sm muted">${step.body}</p>
         <div class="card" style="display:flex; flex-direction:column; gap:10px;">
@@ -960,6 +1081,7 @@ function renderSession() {
   const step = s.steps[s.index];
   const pct = Math.round(((s.index + (s.checked ? 1 : 0)) / s.steps.length) * 100);
   const canCheck = canCheckCurrentStep();
+  const mascot = getMascotInfo(state.profile.gender);
 
   return `
     <div class="app-shell">
@@ -975,18 +1097,18 @@ function renderSession() {
         ${s.mode === 'lesson' ? `<span class="stat-pill tabular" style="color:var(--error)">${ICONS.heart} ${state.progress.hearts}</span>` : ''}
       </header>
 
-      <main class="main-scroll" style="padding-bottom: calc(165px + var(--safe-bottom));">
+      <main class="main-scroll" style="padding-bottom: calc(185px + var(--safe-bottom));">
         ${renderStepBody(step)}
       </main>
 
       <footer class="session-footer ${s.checked ? (s.isCorrect ? 'ok' : 'bad') : ''}">
         ${s.checked ? `
-          <div class="feedback-banner ${s.isCorrect ? 'ok' : 'bad'}">
-            <div style="width:24px; height:24px; border-radius:999px; background:${s.isCorrect ? 'var(--success)' : 'var(--error)'}; color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-              ${s.isCorrect ? ICONS.check : ICONS.x}
-            </div>
+          <div class="feedback-banner ${s.isCorrect ? 'ok' : 'bad'}" style="align-items:center;">
+            ${renderMascotSVG(state.profile.gender, state.profile.accentColor, s.isCorrect ? 'happy' : 'encourage', 46)}
             <div>
-              <strong style="color:${s.isCorrect ? 'var(--success)' : 'var(--error)'};">${s.isCorrect ? '¡Excelente!' : 'Revisemos el porqué'}</strong>
+              <strong style="color:${s.isCorrect ? 'var(--success)' : 'var(--error)'};">
+                ${s.isCorrect ? `¡Excelente! — ${esc(mascot.name)}` : `Casi, sigamos — ${esc(mascot.name)}`}
+              </strong>
               <p class="text-xs" style="margin-top:2px;">${esc(step.explanation)}</p>
             </div>
           </div>
@@ -1011,7 +1133,7 @@ function renderSessionSummary() {
         <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
           <div class="card pop-in" style="display:flex; flex-direction:column; gap:16px;">
             <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;">
-              <div class="brand-icon" style="width:56px; height:56px; border-radius:18px;">${ICONS.trophy}</div>
+              <span class="mascot-float">${renderMascotSVG(state.profile.gender, state.profile.accentColor, 'celebrate', 92)}</span>
               <div class="section-label">Diagnóstico Completado</div>
               <h1>${levelTitle}</h1>
               <p class="text-sm muted">${esc(sum.unlockedMsg)}</p>
@@ -1043,7 +1165,7 @@ function renderSessionSummary() {
     <div class="app-shell">
       <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
         <div class="card pop-in" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px;">
-          <div class="brand-icon" style="width:56px; height:56px; border-radius:18px;">${ICONS.trophy}</div>
+          <span class="mascot-float">${renderMascotSVG(state.profile.gender, state.profile.accentColor, 'celebrate', 96)}</span>
           <div>
             <div class="section-label" style="color:var(--success);">¡Completado!</div>
             <h1 style="margin-top:4px;">${esc(sum.title)}</h1>
@@ -1081,8 +1203,27 @@ function renderHome() {
 
 // ==================== RENDER & EVENTS ====================
 
+function captureOnboardingDraft() {
+  const nameEl = document.getElementById('ob-name');
+  if (!nameEl) return;
+  const code = document.getElementById('ob-country')?.value || ui.draft.countryCode;
+  const co = COUNTRIES.find((x) => x.code === code) || COUNTRIES[0];
+  ui.draft = {
+    ...ui.draft,
+    name: nameEl.value,
+    birthDate: document.getElementById('ob-birth')?.value || '',
+    countryCode: co.code,
+    countryName: co.name,
+    currency: document.getElementById('ob-currency')?.value || '$',
+    vatName: document.getElementById('ob-vat-name')?.value || 'IVA',
+    vatRate: Number(document.getElementById('ob-vat-rate')?.value ?? ui.draft.vatRate),
+    incomeTaxName: document.getElementById('ob-inc-name')?.value || 'Impuesto de Renta',
+    incomeTaxRate: Number(document.getElementById('ob-inc-rate')?.value ?? ui.draft.incomeTaxRate)
+  };
+}
+
 function render() {
-  applyTheme();
+  applyThemeAndColor();
   const root = document.getElementById('app');
   if (ui.screen === 'onboarding') root.innerHTML = renderOnboarding();
   else if (ui.screen === 'placement-intro') root.innerHTML = renderPlacementIntro();
@@ -1093,6 +1234,64 @@ function render() {
 }
 
 function bindEvents() {
+  // Gender selector cards (works in both onboarding 'ob' and profile 'st')
+  document.querySelectorAll('.gender-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prefix = btn.dataset.genderPrefix;
+      const val = btn.dataset.genderVal;
+      triggerFeedback('tap', state.settings);
+      if (prefix === 'ob') {
+        captureOnboardingDraft();
+        ui.draft.gender = val;
+        render();
+      } else {
+        state.profile.gender = val;
+        saveState(state);
+        render();
+      }
+    });
+  });
+
+  // Color swatches (works in both onboarding 'ob' and profile 'st')
+  document.querySelectorAll('.color-swatch').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prefix = btn.dataset.colorPrefix;
+      const hex = btn.dataset.colorHex;
+      triggerFeedback('tap', state.settings);
+      if (prefix === 'ob') {
+        captureOnboardingDraft();
+        ui.draft.accentColor = hex;
+        render();
+      } else {
+        state.profile.accentColor = hex;
+        saveState(state);
+        render();
+      }
+    });
+  });
+
+  // Custom color inputs
+  document.getElementById('ob-custom-color')?.addEventListener('input', (e) => {
+    captureOnboardingDraft();
+    ui.draft.accentColor = e.target.value;
+    applyThemeAndColor();
+  });
+  document.getElementById('ob-custom-color')?.addEventListener('change', (e) => {
+    captureOnboardingDraft();
+    ui.draft.accentColor = e.target.value;
+    render();
+  });
+  document.getElementById('st-custom-color')?.addEventListener('input', (e) => {
+    state.profile.accentColor = e.target.value;
+    applyThemeAndColor();
+  });
+  document.getElementById('st-custom-color')?.addEventListener('change', (e) => {
+    state.profile.accentColor = e.target.value;
+    saveState(state);
+    render();
+  });
+
+  // Onboarding submit
   const obForm = document.getElementById('onboarding-form');
   if (obForm) {
     document.getElementById('ob-country')?.addEventListener('change', (e) => {
@@ -1105,18 +1304,18 @@ function bindEvents() {
     });
     obForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const code = document.getElementById('ob-country').value;
-      const co = COUNTRIES.find((x) => x.code === code) || COUNTRIES[0];
+      captureOnboardingDraft();
+      const co = COUNTRIES.find((x) => x.code === ui.draft.countryCode) || COUNTRIES[0];
       state.profile = {
-        name: document.getElementById('ob-name').value.trim(),
-        birthDate: document.getElementById('ob-birth').value,
-        countryCode: co.code,
+        ...ui.draft,
+        name: ui.draft.name.trim(),
         countryName: co.name,
-        currency: document.getElementById('ob-currency').value,
-        vatName: document.getElementById('ob-vat-name').value.trim() || 'IVA',
-        vatRate: Math.max(0, Number(document.getElementById('ob-vat-rate').value) || 0),
-        incomeTaxName: document.getElementById('ob-inc-name').value.trim() || 'Impuesto de Renta',
-        incomeTaxRate: Math.max(0, Number(document.getElementById('ob-inc-rate').value) || 0)
+        vatName: (ui.draft.vatName || 'IVA').trim(),
+        vatRate: Math.max(0, Number(ui.draft.vatRate) || 0),
+        incomeTaxName: (ui.draft.incomeTaxName || 'Impuesto de Renta').trim(),
+        incomeTaxRate: Math.max(0, Number(ui.draft.incomeTaxRate) || 0),
+        accentColor: ui.draft.accentColor || '#0f766e',
+        gender: ui.draft.gender || 'male'
       };
       state.onboarded = true;
       saveState(state);
@@ -1181,6 +1380,7 @@ function bindEvents() {
       const code = document.getElementById('st-country').value;
       const co = COUNTRIES.find((x) => x.code === code) || COUNTRIES[0];
       state.profile = {
+        ...state.profile,
         name: document.getElementById('st-name').value.trim() || state.profile.name,
         birthDate: document.getElementById('st-birth').value || state.profile.birthDate,
         countryCode: co.code,
@@ -1346,6 +1546,6 @@ initNativeShell(() => {
     return true;
   }
   return false;
-});
+}, getActiveAccentColor());
 
 render();

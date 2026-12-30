@@ -29,6 +29,8 @@ export function defaultState() {
     placementScore: null,
     profile: {
       name: '',
+      gender: 'male', // 'male' (bolígrafo con bigote) | 'female' (lapicero con cola de Barbie)
+      accentColor: '#0f766e',
       birthDate: '',
       countryCode: 'CR',
       countryName: 'Costa Rica',

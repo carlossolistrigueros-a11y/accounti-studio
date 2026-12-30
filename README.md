@@ -9,6 +9,7 @@ Construida con **Vite + Capacitor 7 (Android nativo)** y soporte **PWA offline**
 ## Características principales
 
 - **Perfil del estudiante y configuración fiscal por país:** captura nombre, fecha de nacimiento (calendario), país de origen, moneda genérica (`$` o `UM`) y permite personalizar el nombre y tasa del **Impuesto al Valor Agregado** (IVA, IGV, ITBMS, ISV, etc.) y del **Impuesto de Renta** (ISR, Renta, IRAE, etc.).
+- **Color personalizable y mascota ACCOUNTI:** elige el color principal de toda la app (8 tonos + selector libre) al inscribirte o en Perfil, y recibe tu mascota que combina con tu color: **Don Trazo** (bolígrafo con bigote) para hombre o **Plumi** (lapicero con cola de Barbie) para mujer, con reacciones animadas en cada ejercicio.
 - **Test introductorio de nivelación (5 preguntas):** diagnostica el nivel actual (Inicial, Intermedio o Avanzado) y desbloquea unidades automáticamente.
 - **Ruta de aprendizaje NIIF para PYMES (4 unidades, 12 lecciones):**
   1. Fundamentos NIIF para PYMES (Elementos, Ecuación Contable, Corriente vs. No Corriente según Sección 4).
