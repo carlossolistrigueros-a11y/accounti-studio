@@ -753,18 +753,21 @@ function renderInfographicView() {
   const info = renderUnitInfographic(ui.activeInfographicUnitId || 'u1', state.profile);
   return `
     <div class="app-shell">
-      <header class="top-bar">
+      <header class="top-bar no-print">
         <button id="btn-close-infographic" aria-label="Volver a la ruta" style="background:none; border:none; padding:6px; cursor:pointer; color:var(--text); display:flex; align-items:center; gap:4px; font-weight:700;">
           ${ICONS.back}
           <span class="text-sm">Ruta</span>
         </button>
-        <span class="tag-badge">Unidad ${info.unitNumber}</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="btn-print-infographic" type="button" class="btn btn-secondary" style="min-height:32px; padding:4px 10px; font-size:12px;">Imprimir / PDF</button>
+          <span class="tag-badge">Unidad ${info.unitNumber}</span>
+        </div>
       </header>
 
       <main class="main-scroll" style="padding-bottom: calc(36px + var(--safe-bottom));">
         <div class="pop-in" style="display:flex; flex-direction:column; gap:14px;">
           ${info.html}
-          <button id="btn-close-infographic-bottom" class="btn btn-primary btn-full">Volver a la Ruta</button>
+          <button id="btn-close-infographic-bottom" class="btn btn-primary btn-full no-print">Volver a la Ruta</button>
         </div>
       </main>
     </div>
@@ -1742,6 +1745,7 @@ function bindEvents() {
   };
   document.getElementById('btn-close-infographic')?.addEventListener('click', closeInfographic);
   document.getElementById('btn-close-infographic-bottom')?.addEventListener('click', closeInfographic);
+  document.getElementById('btn-print-infographic')?.addEventListener('click', () => window.print());
 }
 
 // Handle Android hardware back button cleanly
