@@ -1,4 +1,4 @@
-const CACHE_NAME = 'accounti-studio-v4';
+const CACHE_NAME = 'accounti-studio-v5';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
