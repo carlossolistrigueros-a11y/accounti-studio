@@ -24,6 +24,14 @@ import {
   getMascotInfo,
   renderMascotSVG
 } from './lib/mascot.js';
+import {
+  renderCalcBuddySVG,
+  renderCoinBuddySVG,
+  renderLedgerBuddySVG,
+  renderMascotActivitySVG,
+  renderScaleBuddySVG,
+  renderUnitNodeIconSVG
+} from './lib/characters.js';
 import { renderVisualGuide } from './lib/visuals.js';
 import { buildComics, renderComicPanelSVG } from './data/comics.js';
 import { renderUnitInfographic } from './lib/infographics.js';
@@ -39,6 +47,8 @@ let state = loadState();
 let ui = {
   screen: state.onboarded ? (state.placementDone ? 'home' : 'placement-intro') : 'onboarding',
   tab: 'ruta', // 'ruta' | 'practica' | 'comics' | 'glosario' | 'perfil'
+  activeUnitId: null,
+  pathNotice: '',
   activeComicId: null,
   activeInfographicUnitId: null,
   glossaryFilter: 'Todos',
@@ -103,6 +113,26 @@ function isLessonUnlocked(id) {
 function getNextLessonId() {
   const all = getAllLessonsFlat();
   return (all.find((l) => !isLessonCompleted(l.id)) || all[all.length - 1]).id;
+}
+
+function isUnitAccessible(unit, units) {
+  if (unit.number === 1) return true;
+  if (unit.lessons.some((l) => isLessonCompleted(l.id) || isLessonUnlocked(l.id))) return true;
+  const prev = units.find((u) => u.number === unit.number - 1);
+  return Boolean(prev && prev.lessons.every((l) => isLessonCompleted(l.id)));
+}
+
+function isUnitEntered(unitId) {
+  if (!Array.isArray(state.progress.unlockedUnits)) state.progress.unlockedUnits = [];
+  return state.progress.unlockedUnits.includes(unitId) || state.progress.completedLessons.length > 0;
+}
+
+function ensureUnitUnlocked(unitId) {
+  if (!Array.isArray(state.progress.unlockedUnits)) state.progress.unlockedUnits = [];
+  if (!state.progress.unlockedUnits.includes(unitId)) {
+    state.progress.unlockedUnits.push(unitId);
+    saveState(state);
+  }
 }
 
 // ==================== REUSABLE PICKER MARKUP ====================
@@ -367,11 +397,19 @@ function finishSession() {
     if (!alreadyDone) state.progress.completedLessons.push(s.lessonId);
     state.progress.xp += xpEarned;
     state.progress.hearts = state.progress.maxHearts;
-    saveState(state);
 
     const units = buildCurriculum(state.profile);
-    const unit = units.find((u) => u.lessons.some((l) => l.id === s.lessonId));
-    const unitCompleted = unit && unit.lessons.every((l) => isLessonCompleted(l.id));
+    const unitIdx = units.findIndex((u) => u.lessons.some((l) => l.id === s.lessonId));
+    const unit = units[unitIdx];
+    const unitDone = unit ? unit.lessons.filter((l) => isLessonCompleted(l.id)).length : 0;
+    const unitTotal = unit ? unit.lessons.length : 1;
+    const unitCompleted = Boolean(unit && unitDone === unitTotal);
+    const nextUnit = unitCompleted && unitIdx >= 0 && unitIdx + 1 < units.length ? units[unitIdx + 1] : null;
+    const nextLessonInUnit = unit ? unit.lessons.find((l) => !isLessonCompleted(l.id)) : null;
+
+    if (unit) ensureUnitUnlocked(unit.id);
+    if (nextUnit) ensureUnitUnlocked(nextUnit.id);
+    saveState(state);
 
     s.summary = {
       kind: 'lesson',
@@ -379,8 +417,17 @@ function finishSession() {
       correct: s.correctCount,
       total: s.exerciseCount,
       xpEarned,
+      unitId: unit ? unit.id : null,
+      unitNumber: unit ? unit.number : 1,
+      unitTitle: unit ? unit.title : '',
+      unitDone,
+      unitTotal,
+      nextLessonId: nextLessonInUnit ? nextLessonInUnit.id : null,
+      nextLessonTitle: nextLessonInUnit ? nextLessonInUnit.title : null,
       completedUnitId: unitCompleted ? unit.id : null,
-      completedUnitNumber: unitCompleted ? unit.number : null
+      completedUnitNumber: unitCompleted ? unit.number : null,
+      nextUnitId: nextUnit ? nextUnit.id : null,
+      nextUnitNumber: nextUnit ? nextUnit.number : null
     };
     ui.screen = 'session-summary';
     render();
@@ -586,50 +633,215 @@ function renderRutaTab() {
   const all = getAllLessonsFlat();
   const done = state.progress.completedLessons.length;
   const pct = Math.round((done / all.length) * 100);
-  const nextId = getNextLessonId();
-  const nextLesson = all.find((l) => l.id === nextId);
+  const completedUnitsCount = units.filter((u) => u.lessons.every((l) => isLessonCompleted(l.id))).length;
   const rank = getRankInfo(state.progress.xp);
   const mascot = getMascotInfo(state.profile.gender);
-  const levelLabel = state.placementLevel === 'avanzado' ? 'Avanzado' : state.placementLevel === 'intermedio' ? 'Intermedio' : 'Inicial';
+  const accent = state.profile.accentColor || '#0f766e';
+  const { vatName } = getTaxCtx(state.profile);
+
+  // Determine the current active unit on the path
+  const firstIncompleteUnit = units.find((u) => !u.lessons.every((l) => isLessonCompleted(l.id))) || units[units.length - 1];
+  const shortTitles = {
+    u1: 'Cimientos',
+    u2: 'Partida Doble',
+    u3: `${vatName} y Mayor`,
+    u4: 'Estados NIIF'
+  };
+
+  // Free-standing animated characters (no boxes!) doing different things along the trail
+  const stopCharacters = [
+    {
+      svg: renderMascotActivitySVG(state.profile.gender, accent, 'writing', 112),
+      caption: `${mascot.name} toma apuntes`,
+      altAnim: false
+    },
+    {
+      svg: renderCalcBuddySVG(92, 'happy'),
+      caption: 'Calcu verifica el cuadre',
+      altAnim: true
+    },
+    {
+      svg: renderMascotActivitySVG(state.profile.gender, accent, 'calculating', 112),
+      caption: `${mascot.name} calcula el ${vatName}`,
+      altAnim: false
+    },
+    {
+      svg: `<div style="display:flex; align-items:flex-end; gap:0;">${renderMascotActivitySVG(state.profile.gender, accent, 'celebrating', 100)}${renderLedgerBuddySVG(62)}</div>`,
+      caption: '¡Meta NIIF con Librito!',
+      altAnim: true
+    }
+  ];
+
+  const ringRadius = 43;
+  const ringCircumference = 2 * Math.PI * ringRadius;
 
   return `
-    <section class="card pop-in" style="display:flex; flex-direction:column; gap:12px;">
-      <div style="display:flex; align-items:center; gap:12px;">
-        <span class="mascot-float">${renderMascotSVG(state.profile.gender, state.profile.accentColor, pct === 100 ? 'celebrate' : 'idle', 70)}</span>
-        <div style="flex:1; min-width:0;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <h1>Hola, ${esc(state.profile.name.split(' ')[0])}</h1>
-            <span class="tag-badge tabular">${pct}%</span>
-          </div>
-          <div class="text-xs muted" style="margin-top:2px;">Nivel ${rank.level}: ${esc(rank.title)} · ${levelLabel}</div>
-          <div class="text-xs" style="margin-top:4px; color:var(--primary); font-weight:700;">
-            ${esc(mascot.name)}: "${done === all.length ? '¡Completaste toda la ruta!' : '¡Sigamos con tu próxima lección!'}"
-          </div>
+    <div class="journey-header pop-in">
+      <div class="journey-header-top">
+        <div>
+          <div class="section-label">Tu Ruta Contable NIIF</div>
+          <h1 style="margin-top:2px;">Hola, ${esc(state.profile.name.split(' ')[0])}</h1>
         </div>
+        <span class="tag-badge tabular">${completedUnitsCount}/${units.length} niveles</span>
       </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-      <button data-start-lesson="${nextLesson.id}" class="start-lesson-btn btn btn-primary btn-full">
-        ${ICONS.play}
-        <span>${done === all.length ? 'Repasar reto final' : 'Continuar: ' + esc(nextLesson.title)}</span>
-      </button>
-    </section>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <span class="text-xs muted tabular" style="font-weight:800;">${pct}% · ${esc(rank.title)}</span>
+      </div>
+    </div>
 
-    ${units.map((u) => {
-      const unitDone = u.lessons.filter((l) => isLessonCompleted(l.id)).length;
-      const unitCompleted = unitDone === u.lessons.length;
-      return `
-        <section class="card-flush pop-in">
-          <div class="unit-header">
-            <div>
-              <div class="section-label">Unidad ${u.number} · ${esc(u.badge)}</div>
-              <h2 style="margin-top:2px;">${esc(u.title)}</h2>
-              <p class="text-xs muted" style="margin-top:2px;">${esc(u.subtitle)}</p>
+    ${ui.pathNotice ? `
+      <div class="path-lock-toast">
+        <div style="flex-shrink:0;">${renderMascotSVG(state.profile.gender, accent, 'encourage', 42)}</div>
+        <div style="flex:1; min-width:0;">${esc(ui.pathNotice)}</div>
+        <button id="btn-dismiss-path-notice" type="button" style="background:none; border:none; font-weight:900; cursor:pointer; color:var(--text-muted);">✕</button>
+      </div>
+    ` : ''}
+
+    <div class="journey-canvas pop-in">
+      <!-- Subtle curved S-wave stepping trail connecting the 4 level nodes -->
+      <svg class="journey-trail-svg" viewBox="0 0 360 660" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          d="M 92 82 C 92 155, 268 155, 268 242 C 268 325, 92 325, 92 408 C 92 490, 268 490, 268 574"
+          fill="none"
+          stroke="var(--border-strong)"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-dasharray="14 14"
+          opacity="0.72"
+        />
+      </svg>
+
+      ${units.map((u, idx) => {
+        const unitDone = u.lessons.filter((l) => isLessonCompleted(l.id)).length;
+        const unitTotal = u.lessons.length;
+        const unitCompleted = unitDone === unitTotal;
+        const accessible = isUnitAccessible(u, units);
+        const isCurrent = u.id === firstIncompleteUnit.id && !unitCompleted;
+        const needsFirstUnlock = u.number === 1 && !isUnitEntered('u1') && unitDone === 0;
+        const progressRatio = unitTotal > 0 ? unitDone / unitTotal : 0;
+        const dashOffset = ringCircumference * (1 - progressRatio);
+        const alignRight = idx % 2 === 1;
+        const charInfo = stopCharacters[idx] || stopCharacters[0];
+        const nodeState = unitCompleted ? 'done' : accessible ? 'active' : 'locked';
+
+        return `
+          <div class="journey-stop ${alignRight ? 'align-right' : ''}">
+            <div class="path-node-col">
+              ${isCurrent ? `
+                <div class="path-callout">
+                  ${needsFirstUnlock ? '🔓 Desbloquear Nivel 1' : unitDone === 0 ? `¡Empezar Nivel ${u.number}!` : '¡Continuar!'}
+                </div>
+              ` : ''}
+
+              <div class="path-node-ring-wrap">
+                <svg class="path-node-ring" viewBox="0 0 98 98" aria-hidden="true">
+                  <circle cx="49" cy="49" r="${ringRadius}" fill="none" stroke="var(--border)" stroke-width="5" opacity="0.65"/>
+                  ${progressRatio > 0 ? `
+                    <circle
+                      cx="49" cy="49" r="${ringRadius}"
+                      fill="none"
+                      stroke="${unitCompleted ? 'var(--success)' : 'var(--primary)'}"
+                      stroke-width="5.5"
+                      stroke-linecap="round"
+                      stroke-dasharray="${ringCircumference.toFixed(1)}"
+                      stroke-dashoffset="${dashOffset.toFixed(1)}"
+                    />
+                  ` : ''}
+                </svg>
+
+                <button
+                  type="button"
+                  data-open-unit="${u.id}"
+                  data-unit-accessible="${accessible ? '1' : '0'}"
+                  class="open-unit-btn path-node ${nodeState}"
+                  aria-label="Nivel ${u.number}: ${esc(u.title)}"
+                >
+                  ${renderUnitNodeIconSVG(u.number, !accessible)}
+                  ${unitCompleted ? `<span class="path-node-star" aria-label="Nivel completado">★</span>` : ''}
+                </button>
+              </div>
+
+              <div class="path-node-label">
+                <span class="path-node-title">Nivel ${u.number} · ${esc(shortTitles[u.id] || u.title)}</span>
+                <span class="path-node-sub">
+                  ${unitCompleted ? 'Completado ✓' : accessible ? `${unitDone}/${unitTotal} lecciones` : 'Bloqueado'}
+                </span>
+                <div class="path-dots" aria-hidden="true">
+                  ${u.lessons.map((l) => {
+                    const lDone = isLessonCompleted(l.id);
+                    const lNext = !lDone && accessible && l.id === getNextLessonId();
+                    return `<span class="path-dot ${lDone ? 'done' : lNext ? 'next' : ''}"></span>`;
+                  }).join('')}
+                </div>
+              </div>
             </div>
-            <span class="tag-badge neutral tabular">${unitDone}/${u.lessons.length}</span>
-          </div>
 
+            <div class="path-char-col">
+              <div class="path-char-free ${charInfo.altAnim ? 'alt' : ''}">${charInfo.svg}</div>
+              <span class="path-char-caption">${esc(charInfo.caption)}</span>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderUnitDetailView() {
+  const units = buildCurriculum(state.profile);
+  const unit = units.find((u) => u.id === ui.activeUnitId) || units[0];
+  const unitDone = unit.lessons.filter((l) => isLessonCompleted(l.id)).length;
+  const unitCompleted = unitDone === unit.lessons.length;
+  const unitPct = Math.round((unitDone / unit.lessons.length) * 100);
+  const nextId = getNextLessonId();
+  const accent = state.profile.accentColor || '#0f766e';
+  const mascot = getMascotInfo(state.profile.gender);
+
+  const buddyByUnit = {
+    u1: renderLedgerBuddySVG(74),
+    u2: renderScaleBuddySVG(78),
+    u3: renderCalcBuddySVG(78, 'happy'),
+    u4: renderCoinBuddySVG(72)
+  };
+  const activityByUnit = {
+    u1: 'writing',
+    u2: 'balancing',
+    u3: 'calculating',
+    u4: 'celebrating'
+  };
+
+  return `
+    <div class="app-shell">
+      <header class="top-bar">
+        <button id="btn-close-unit-detail" aria-label="Volver a la ruta" style="background:none; border:none; padding:6px; cursor:pointer; color:var(--text); display:flex; align-items:center; gap:4px; font-weight:700;">
+          ${ICONS.back}
+          <span class="text-sm">Ruta</span>
+        </button>
+        <span class="tag-badge tabular">Nivel ${unit.number} · ${unitDone}/${unit.lessons.length}</span>
+      </header>
+
+      <main class="main-scroll" style="padding-bottom: calc(36px + var(--safe-bottom));">
+        <div class="level-detail-hero pop-in">
+          <div class="level-detail-duo">
+            <span class="path-char-free">${renderMascotActivitySVG(state.profile.gender, accent, activityByUnit[unit.id] || 'writing', 108)}</span>
+            <span class="path-char-free alt">${buddyByUnit[unit.id] || renderCalcBuddySVG(76, 'happy')}</span>
+          </div>
+          <div class="section-label">Nivel ${unit.number} · ${esc(unit.badge)}</div>
+          <h1>${esc(unit.title)}</h1>
+          <p class="text-xs muted" style="max-width:300px;">${esc(unit.subtitle)}</p>
+          <div style="width:100%; max-width:290px; display:flex; align-items:center; gap:8px; margin-top:4px;">
+            <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width:${unitPct}%"></div></div>
+            <span class="text-xs muted tabular" style="font-weight:800;">${unitPct}%</span>
+          </div>
+          <p class="text-xs" style="color:var(--primary); font-weight:700; margin-top:2px;">
+            ${esc(mascot.name)}: "${unitCompleted ? '¡Nivel conquistado! Puedes repasar o abrir tu infografía.' : 'Completa estas lecciones paso a paso para ganar este nivel.'}"
+          </p>
+        </div>
+
+        <section class="card-flush pop-in">
           <div class="lesson-list">
-            ${u.lessons.map((l, idx) => {
+            ${unit.lessons.map((l, idx) => {
               const completed = isLessonCompleted(l.id);
               const unlocked = isLessonUnlocked(l.id);
               const isNext = l.id === nextId && !completed;
@@ -640,12 +852,12 @@ function renderRutaTab() {
                   class="start-lesson-btn lesson-card ${isNext ? 'is-next' : ''} ${completed ? 'is-done' : ''}"
                 >
                   <div class="lesson-badge ${completed ? 'done' : unlocked ? 'unlocked' : 'locked'}">
-                    ${completed ? ICONS.check : unlocked ? `${u.number}.${idx + 1}` : ICONS.lock}
+                    ${completed ? ICONS.check : unlocked ? `${unit.number}.${idx + 1}` : ICONS.lock}
                   </div>
                   <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; font-size:14px;">${esc(l.title)}</div>
                     <div class="text-xs muted" style="margin-top:2px;">
-                      ${l.duration} · ${completed ? 'Completada' : isNext ? 'Siguiente paso' : unlocked ? 'Disponible' : 'Bloqueada'}
+                      ${l.duration} · ${completed ? 'Completada ✓' : isNext ? 'Siguiente paso' : unlocked ? 'Disponible' : 'Completa la anterior'}
                     </div>
                   </div>
                   <span class="text-xs muted tabular" style="font-weight:700;">+${l.xp} XP</span>
@@ -653,17 +865,17 @@ function renderRutaTab() {
               `;
             }).join('')}
 
-            <button data-open-infographic="${u.id}" class="open-infographic-btn unit-info-btn ${unitCompleted ? 'completed' : ''}">
+            <button data-open-infographic="${unit.id}" class="open-infographic-btn unit-info-btn ${unitCompleted ? 'completed' : ''}">
               <span style="display:flex; align-items:center; gap:8px;">
                 ${ICONS.infographic}
-                <span>Infografía Resumen · Unidad ${u.number}</span>
+                <span>Infografía Maestra · Nivel ${unit.number}</span>
               </span>
               <span class="text-xs">${unitCompleted ? 'Desbloqueada ✓' : 'Ver guía →'}</span>
             </button>
           </div>
         </section>
-      `;
-    }).join('')}
+      </main>
+    </div>
   `;
 }
 
@@ -1303,27 +1515,112 @@ function renderSessionSummary() {
   }
 
   const acc = sum.total > 0 ? Math.round((sum.correct / sum.total) * 100) : 100;
+  const allLessons = getAllLessonsFlat();
+  const totalDone = state.progress.completedLessons.length;
+  const overallPct = Math.round((totalDone / allLessons.length) * 100);
+  const accent = state.profile.accentColor || '#0f766e';
+  const mascot = getMascotInfo(state.profile.gender);
+  const firstName = state.profile.name ? state.profile.name.split(' ')[0] : 'Estudiante';
+  const isLevelWin = Boolean(sum.completedUnitId);
+
+  const confettiColors = ['#f59e0b', '#22c55e', '#3b82f6', '#ec4899', '#a855f7', accent];
+  const confettiPieces = Array.from({ length: isLevelWin ? 20 : 12 }, (_, i) => {
+    const left = (i * 19 + 7) % 94 + 3;
+    const dur = (2.4 + (i % 5) * 0.45).toFixed(2);
+    const delay = ((i % 6) * 0.25).toFixed(2);
+    const color = confettiColors[i % confettiColors.length];
+    return `<span class="confetti-piece" style="left:${left}%; background:${color}; --dur:${dur}s; --delay:${delay}s;"></span>`;
+  }).join('');
+
+  const levelPct = sum.unitTotal ? Math.round((sum.unitDone / sum.unitTotal) * 100) : overallPct;
+  const cheerMessage = isLevelWin
+    ? sum.nextUnitNumber
+      ? `¡Increíble, ${esc(firstName)}! Ganaste todo el Nivel ${sum.completedUnitNumber}. ¡Calcu y yo ya te abrimos el Nivel ${sum.nextUnitNumber} para seguir avanzando!`
+      : `¡Felicidades, ${esc(firstName)}! Conquistaste toda la Ruta de Contaduría Privada bajo NIIF para PYMES. ¡Eres imparable!`
+    : sum.kind === 'practice'
+      ? `¡Excelente entrenamiento, ${esc(firstName)}! Cada ejercicio te vuelve más rápido y seguro en contabilidad.`
+      : `¡Muy bien, ${esc(firstName)}! Ya llevas ${sum.unitDone} de ${sum.unitTotal} lecciones del Nivel ${sum.unitNumber}. ¡Sigue así!`;
+
   return `
-    <div class="app-shell">
-      <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
-        <div class="card pop-in" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px;">
-          <span class="mascot-float">${renderMascotSVG(state.profile.gender, state.profile.accentColor, 'celebrate', 96)}</span>
+    <div class="app-shell celebrate-shell">
+      <div class="confetti-layer" aria-hidden="true">${confettiPieces}</div>
+      <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top)); padding-bottom:32px;">
+        <div class="celebrate-stage pop-in">
+          <div class="celebrate-duo-wrap">
+            <div class="celebrate-sunburst" aria-hidden="true"></div>
+            <span class="celebrate-jump-alt">${renderCalcBuddySVG(78, 'celebrate')}</span>
+            <span class="celebrate-jump">${renderMascotActivitySVG(state.profile.gender, accent, 'celebrating', 112)}</span>
+            ${isLevelWin ? `<span class="celebrate-jump-alt">${renderCoinBuddySVG(66)}</span>` : ''}
+          </div>
+
+          <span class="celebrate-badge">
+            ${isLevelWin ? `🏆 ¡Nivel ${sum.completedUnitNumber} Ganado!` : sum.kind === 'practice' ? '⚡ ¡Práctica Superada!' : `⭐ ¡Lección Completada!`}
+          </span>
+
           <div>
-            <div class="section-label" style="color:var(--success);">¡Completado!</div>
-            <h1 style="margin-top:4px;">${esc(sum.title)}</h1>
+            <h1 style="font-size:21px;">${isLevelWin ? esc(sum.unitTitle || sum.title) : esc(sum.title)}</h1>
+            <p class="text-sm muted" style="margin-top:6px; max-width:320px;">
+              <strong>${esc(mascot.name)}:</strong> "${cheerMessage}"
+            </p>
           </div>
+
           <div class="grid-2" style="width:100%;">
-            <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--primary);">+${sum.xpEarned} XP</div><div class="text-xs muted">Experiencia</div></div>
-            <div class="eq-box"><div class="tabular" style="font-size:20px; font-weight:800; color:var(--success);">${acc}%</div><div class="text-xs muted">Precisión (${sum.correct}/${sum.total})</div></div>
+            <div class="eq-box">
+              <div class="tabular" style="font-size:21px; font-weight:900; color:var(--primary);">+${sum.xpEarned} XP</div>
+              <div class="text-xs muted">Experiencia ganada</div>
+            </div>
+            <div class="eq-box">
+              <div class="tabular" style="font-size:21px; font-weight:900; color:var(--success);">${acc}%</div>
+              <div class="text-xs muted">Precisión (${sum.correct}/${sum.total})</div>
+            </div>
           </div>
-          ${sum.completedUnitId ? `
-            <button data-open-infographic="${sum.completedUnitId}" class="open-infographic-btn btn btn-success btn-full">
-              ${ICONS.infographic}
-              <span>Ver Infografía · Unidad ${sum.completedUnitNumber}</span>
-            </button>
-          ` : ''}
-          <button id="btn-go-home" class="btn btn-primary btn-full">Volver a la Ruta</button>
-          ${sum.kind === 'practice' ? `<button id="btn-more-practice" class="btn btn-secondary btn-full">Otra ronda de 3 ejercicios</button>` : ''}
+
+          <div class="celebrate-progress-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:800;">
+              <span>${sum.kind === 'lesson' ? `Avance del Nivel ${sum.unitNumber}` : 'Avance Total de tu Ruta'}</span>
+              <span class="tabular" style="color:var(--primary);">${sum.kind === 'lesson' ? `${sum.unitDone}/${sum.unitTotal} (${levelPct}%)` : `${overallPct}%`}</span>
+            </div>
+            <div class="progress-track" style="height:12px;">
+              <div class="celebrate-bar-fill" style="width:${sum.kind === 'lesson' ? levelPct : overallPct}%;"></div>
+            </div>
+            <div class="text-xs muted" style="display:flex; justify-content:space-between;">
+              <span>Progreso global NIIF PYMES</span>
+              <strong class="tabular">${totalDone}/${allLessons.length} lecciones (${overallPct}%)</strong>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px; width:100%;">
+            ${isLevelWin && sum.nextUnitId ? `
+              <button data-open-unit="${sum.nextUnitId}" data-unit-accessible="1" class="open-unit-btn btn btn-primary btn-full">
+                ${ICONS.play}
+                <span>Continuar al Nivel ${sum.nextUnitNumber} →</span>
+              </button>
+            ` : ''}
+
+            ${isLevelWin ? `
+              <button data-open-infographic="${sum.completedUnitId}" class="open-infographic-btn btn btn-success btn-full">
+                ${ICONS.infographic}
+                <span>Ver Infografía · Nivel ${sum.completedUnitNumber}</span>
+              </button>
+            ` : ''}
+
+            ${!isLevelWin && sum.kind === 'lesson' && sum.nextLessonId ? `
+              <button data-start-lesson="${sum.nextLessonId}" class="start-lesson-btn btn btn-primary btn-full">
+                ${ICONS.play}
+                <span>Siguiente: ${esc(sum.nextLessonTitle)}</span>
+              </button>
+            ` : ''}
+
+            ${sum.kind === 'lesson' && sum.unitId && !isLevelWin ? `
+              <button data-open-unit="${sum.unitId}" data-unit-accessible="1" class="open-unit-btn btn btn-secondary btn-full">
+                Ver Nivel ${sum.unitNumber}
+              </button>
+            ` : ''}
+
+            ${sum.kind === 'practice' ? `<button id="btn-more-practice" class="btn btn-primary btn-full">Otra ronda de 3 ejercicios</button>` : ''}
+
+            <button id="btn-go-home" class="btn btn-secondary btn-full">Volver al Mapa de Ruta</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1377,6 +1674,7 @@ function render() {
   const root = document.getElementById('app');
   if (ui.screen === 'onboarding') root.innerHTML = renderOnboarding();
   else if (ui.screen === 'placement-intro') root.innerHTML = renderPlacementIntro();
+  else if (ui.screen === 'unit-detail') root.innerHTML = renderUnitDetailView();
   else if (ui.screen === 'session') root.innerHTML = renderSession();
   else if (ui.screen === 'session-summary') root.innerHTML = renderSessionSummary();
   else if (ui.screen === 'comic-reader') root.innerHTML = renderComicReader();
@@ -1573,7 +1871,7 @@ function bindEvents() {
   // Session events
   document.getElementById('btn-exit-session')?.addEventListener('click', () => {
     ui.session = null;
-    ui.screen = state.placementDone ? 'home' : 'placement-intro';
+    ui.screen = state.placementDone ? (ui.activeUnitId ? 'unit-detail' : 'home') : 'placement-intro';
     render();
   });
 
@@ -1684,6 +1982,7 @@ function bindEvents() {
   // Summary buttons
   document.getElementById('btn-go-home')?.addEventListener('click', () => {
     ui.session = null;
+    ui.activeUnitId = null;
     ui.screen = 'home';
     ui.tab = 'ruta';
     render();
@@ -1724,6 +2023,47 @@ function bindEvents() {
     closeComic();
   });
 
+  // Journey Path: Open / Unlock a Level
+  document.querySelectorAll('.open-unit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const unitId = btn.dataset.openUnit;
+      const accessible = btn.dataset.unitAccessible === '1';
+      if (!accessible) {
+        const units = buildCurriculum(state.profile);
+        const target = units.find((u) => u.id === unitId);
+        const prevNum = target ? Math.max(1, target.number - 1) : 1;
+        const mascot = getMascotInfo(state.profile.gender);
+        ui.pathNotice = `${mascot.name}: Completa primero el Nivel ${prevNum} para desbloquear el Nivel ${target ? target.number : prevNum + 1}.`;
+        triggerFeedback('tap', state.settings);
+        render();
+        return;
+      }
+      const firstUnlock = !isUnitEntered(unitId);
+      ensureUnitUnlocked(unitId);
+      ui.pathNotice = '';
+      ui.session = null;
+      ui.activeUnitId = unitId;
+      ui.screen = 'unit-detail';
+      triggerFeedback(firstUnlock ? 'complete' : 'tap', state.settings);
+      render();
+      window.scrollTo({ top: 0 });
+    });
+  });
+
+  document.getElementById('btn-dismiss-path-notice')?.addEventListener('click', () => {
+    ui.pathNotice = '';
+    render();
+  });
+
+  document.getElementById('btn-close-unit-detail')?.addEventListener('click', () => {
+    ui.activeUnitId = null;
+    ui.screen = 'home';
+    ui.tab = 'ruta';
+    triggerFeedback('tap', state.settings);
+    render();
+    window.scrollTo({ top: 0 });
+  });
+
   // Unit Infographics navigation
   document.querySelectorAll('.open-infographic-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1738,8 +2078,12 @@ function bindEvents() {
 
   const closeInfographic = () => {
     ui.activeInfographicUnitId = null;
-    ui.screen = 'home';
-    ui.tab = 'ruta';
+    if (ui.activeUnitId) {
+      ui.screen = 'unit-detail';
+    } else {
+      ui.screen = 'home';
+      ui.tab = 'ruta';
+    }
     render();
     window.scrollTo({ top: 0 });
   };
@@ -1759,6 +2103,17 @@ initNativeShell(() => {
   }
   if (ui.screen === 'infographic') {
     ui.activeInfographicUnitId = null;
+    if (ui.activeUnitId) {
+      ui.screen = 'unit-detail';
+    } else {
+      ui.screen = 'home';
+      ui.tab = 'ruta';
+    }
+    render();
+    return true;
+  }
+  if (ui.screen === 'unit-detail') {
+    ui.activeUnitId = null;
     ui.screen = 'home';
     ui.tab = 'ruta';
     render();
@@ -1766,7 +2121,7 @@ initNativeShell(() => {
   }
   if (ui.screen === 'session' || ui.screen === 'session-summary') {
     ui.session = null;
-    ui.screen = state.placementDone ? 'home' : 'placement-intro';
+    ui.screen = state.placementDone ? (ui.activeUnitId ? 'unit-detail' : 'home') : 'placement-intro';
     render();
     return true;
   }

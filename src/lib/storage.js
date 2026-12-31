@@ -46,6 +46,7 @@ export function defaultState() {
       hearts: 5,
       maxHearts: 5,
       completedLessons: [],
+      unlockedUnits: [],
       readComics: [],
       practiceSolved: 0
     },

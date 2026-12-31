@@ -1219,6 +1219,414 @@ p { margin: 0; }
   gap: 4px;
 }
 
+/* ==================== WINDING ICON JOURNEY PATH ==================== */
+.journey-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 4px 6px;
+}
+
+.journey-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.journey-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 4px 24px;
+}
+
+.journey-trail-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.journey-stop {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  min-height: 146px;
+  gap: 6px;
+}
+
+.journey-stop.align-right .path-node-col {
+  order: 2;
+}
+
+.journey-stop.align-right .path-char-col {
+  order: 1;
+}
+
+.path-node-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.path-char-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.path-char-free {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 8px 12px rgba(15, 23, 42, 0.14));
+  animation: pathBob 3.4s ease-in-out infinite;
+}
+
+.path-char-free.alt {
+  animation: pathWiggle 3.8s ease-in-out infinite;
+}
+
+.path-char-caption {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 148px;
+  line-height: 1.25;
+}
+
+.path-callout {
+  position: relative;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--primary);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+  animation: calloutBounce 1.7s ease-in-out infinite;
+}
+
+.path-callout::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%) rotate(45deg);
+  width: 9px;
+  height: 9px;
+  background: var(--surface);
+  border-right: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+}
+
+.path-node-ring-wrap {
+  position: relative;
+  width: 98px;
+  height: 98px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.path-node-ring {
+  position: absolute;
+  inset: 0;
+  width: 98px;
+  height: 98px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.path-node {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.path-node.active {
+  background: var(--primary);
+  color: var(--primary-fg);
+  box-shadow: 0 7px 0 var(--primary-dark), 0 12px 22px rgba(15, 23, 42, 0.22);
+}
+
+.path-node.done {
+  background: var(--success);
+  color: #ffffff;
+  box-shadow: 0 7px 0 var(--success-dark), 0 12px 20px rgba(21, 128, 61, 0.24);
+}
+
+.path-node.locked {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 6px 0 var(--border-strong);
+}
+
+.path-node:active {
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 var(--primary-dark);
+}
+
+.path-node.done:active {
+  box-shadow: 0 2px 0 var(--success-dark);
+}
+
+.path-node.locked:active {
+  box-shadow: 0 2px 0 var(--border-strong);
+}
+
+.path-node-star {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #78350f;
+  border: 2.5px solid var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(180, 83, 9, 0.35);
+}
+
+.path-node-label {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.path-node-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.path-node-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.path-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.path-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.path-dot.done {
+  background: var(--success);
+}
+
+.path-dot.next {
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.path-lock-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--warning);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  font-size: 12.5px;
+  animation: popIn 0.22s ease;
+}
+
+/* Level Detail Hero (free-standing characters, no card box) */
+.level-detail-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 6px 4px 10px;
+}
+
+.level-detail-duo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* ==================== LEVEL WIN CELEBRATION ==================== */
+.celebrate-shell {
+  position: relative;
+  overflow: hidden;
+}
+
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -18px;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  opacity: 0.92;
+  animation: confettiFall var(--dur, 3.2s) linear var(--delay, 0s) infinite;
+}
+
+.celebrate-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.celebrate-duo-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 0 4px;
+}
+
+.celebrate-sunburst {
+  position: absolute;
+  width: 196px;
+  height: 196px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.34) 0%, rgba(251, 191, 36, 0.08) 55%, transparent 72%);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+.celebrate-jump {
+  animation: celebrateJump 1.4s ease-in-out infinite;
+}
+
+.celebrate-jump-alt {
+  animation: celebrateJump 1.4s ease-in-out 0.25s infinite;
+}
+
+.celebrate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  color: #451a03;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.32);
+}
+
+.celebrate-progress-box {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.celebrate-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), var(--success));
+  animation: growBar 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pathBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes pathWiggle {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(3deg); }
+}
+
+@keyframes calloutBounce {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes celebrateJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-11px) scale(1.04); }
+  60% { transform: translateY(-6px) scale(1.02); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.8; }
+  50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  85% { opacity: 0.95; }
+  100% { transform: translateY(680px) rotate(540deg); opacity: 0; }
+}
+
+@keyframes growBar {
+  from { width: 0%; }
+}
+
 /* Desktop Automatic Phone Frame (Edge / Chrome / PC) */
 .desktop-view-toggle {
   display: none;
