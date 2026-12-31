@@ -940,5 +940,85 @@ p { margin: 0; }
   gap: 4px;
 }
 
+/* Desktop Automatic Phone Frame (Edge / Chrome / PC) */
+.desktop-view-toggle {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  .desktop-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 100;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(15, 23, 22, 0.14);
+  }
+
+  .desktop-view-toggle:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  :root:not([data-desktop-wide="true"]) body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 18px;
+    background: radial-gradient(circle at top, #e2ebe8 0%, #cbd9d4 100%);
+  }
+
+  :root[data-theme="dark"]:not([data-desktop-wide="true"]) body {
+    background: radial-gradient(circle at top, #132522 0%, #050c0b 100%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not([data-desktop-wide="true"]) body {
+      background: radial-gradient(circle at top, #132522 0%, #050c0b 100%);
+    }
+  }
+
+  :root:not([data-desktop-wide="true"]) #app {
+    width: 412px;
+    height: min(860px, calc(100vh - 36px));
+    border-radius: 38px;
+    border: 10px solid #1e293b;
+    border-top-width: 24px;
+    border-bottom-width: 18px;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    position: relative;
+    transform: translateZ(0);
+    background: var(--bg);
+  }
+
+  :root:not([data-desktop-wide="true"]) .app-shell {
+    height: 100%;
+    min-height: 0;
+    max-width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+}
+
+@media print {
+  .desktop-view-toggle { display: none !important; }
+  body { display: block !important; padding: 0 !important; background: #fff !important; }
+  #app { width: auto !important; height: auto !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; transform: none !important; }
+  .app-shell { height: auto !important; max-width: 100% !important; overflow: visible !important; }
+}
+
 
 

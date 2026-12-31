@@ -13,7 +13,31 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
 </head>
 <body>
+  <button id="desktop-view-toggle" class="desktop-view-toggle no-print" type="button" aria-label="Cambiar entre vista celular y pantalla amplia"></button>
   <div id="app"></div>
+  <script>
+    (function () {
+      var KEY = 'accounti_desktop_wide';
+      var btn = document.getElementById('desktop-view-toggle');
+      function apply(wide) {
+        if (wide) {
+          document.documentElement.setAttribute('data-desktop-wide', 'true');
+          btn.textContent = '📱 Vista Celular';
+        } else {
+          document.documentElement.removeAttribute('data-desktop-wide');
+          btn.textContent = '🖥️ Pantalla Amplia';
+        }
+      }
+      var isWide = false;
+      try { isWide = localStorage.getItem(KEY) === '1'; } catch (_) {}
+      apply(isWide);
+      btn.addEventListener('click', function () {
+        isWide = !isWide;
+        try { localStorage.setItem(KEY, isWide ? '1' : '0'); } catch (_) {}
+        apply(isWide);
+      });
+    })();
+  </script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
