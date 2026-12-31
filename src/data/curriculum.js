@@ -28,7 +28,7 @@ export function buildPlacementQuestions(profile) {
       equation: { activo: 15000, pasivo: 6000, patrimonio: null },
       answer: 9000,
       choices: [9000, 21000, 6000, 11000],
-      explanation: `La ecuación contable fundamental es Activo = Pasivo + Patrimonio. Por tanto, Patrimonio = 15,000 − 6,000 = ${fmtMoney(9000, c)}.`
+      explanation: `La ecuación contable fundamental es Activo = Pasivo + Patrimonio. Por tanto, Patrimonio = ${fmtMoney(15000, c)} − ${fmtMoney(6000, c)} = ${fmtMoney(9000, c)}.`
     },
     {
       id: 'p2',
@@ -223,7 +223,7 @@ export function buildCurriculum(profile) {
               equation: { activo: 1000, pasivo: 400, patrimonio: null },
               answer: 600,
               choices: [600, 1400, 400, 500],
-              explanation: `Para que la balanza cuadre: 400 + Patrimonio = 1,000 → Patrimonio = 1,000 − 400 = ${fmtMoney(600, c)}.`
+              explanation: `Para que la balanza cuadre: ${fmtMoney(400, c)} + Patrimonio = ${fmtMoney(1000, c)} → Patrimonio = ${fmtMoney(1000, c)} − ${fmtMoney(400, c)} = ${fmtMoney(600, c)}.`
             },
             {
               type: 'equation',
@@ -551,7 +551,7 @@ export function buildCurriculum(profile) {
                 { label: `${fmtMoney(9100, c)} (Saldo Deudor)`, value: '9100-deudor' },
                 { label: `${fmtMoney(2300, c)} (Saldo Acreedor)`, value: '2300-acreedor' }
               ],
-              explanation: `Total Debe = 6,800; Total Haber = 2,300. Diferencia = 6,800 − 2,300 = ${fmtMoney(4500, c)} en el lado mayor (Saldo Deudor).`
+              explanation: `Total Debe = ${fmtMoney(6800, c)}; Total Haber = ${fmtMoney(2300, c)}. Diferencia = ${fmtMoney(6800, c)} − ${fmtMoney(2300, c)} = ${fmtMoney(4500, c)} en el lado mayor (Saldo Deudor).`
             },
             {
               type: 'mcq',
