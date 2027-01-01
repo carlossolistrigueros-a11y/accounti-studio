@@ -2,9 +2,11 @@ import './styles/main.css';
 import { COUNTRIES, CURRENCIES } from './data/countries.js';
 import { GLOSSARY } from './data/glossary.js';
 import {
+  STUDY_TRACKS,
   buildCurriculum,
   buildPlacementQuestions,
   generatePracticeStep,
+  getStudyTrackInfo,
   getTaxCtx
 } from './data/curriculum.js';
 import {
@@ -178,6 +180,64 @@ function renderGenderPickerHTML(currentGender, accentColor, prefix) {
         <span class="text-xs muted">Lapicero cola de Barbie</span>
       </button>
     </div>
+  `;
+}
+
+function renderStudyTrackPickerHTML(currentTrack, prefix) {
+  const activeId = currentTrack || 'colegial';
+  return `
+    <div class="track-grid">
+      ${STUDY_TRACKS.map((t) => {
+        const isActive = t.id === activeId;
+        return `
+          <button
+            type="button"
+            data-track-prefix="${prefix}"
+            data-track-val="${t.id}"
+            class="track-card ${isActive ? 'active' : ''}"
+          >
+            <div class="track-card-icon" aria-hidden="true">${t.icon}</div>
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <strong class="text-sm">${esc(t.label)} (${esc(t.levelLabel)})</strong>
+                <span class="tag-badge ${isActive ? '' : 'neutral'}" style="font-size:10.5px;">${t.levelsCount} niveles</span>
+              </div>
+              <div class="text-xs muted" style="margin-top:2px; line-height:1.35;">${esc(t.shortDesc)}</div>
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function buildJourneyTrailSVG(stopCount) {
+  const count = Math.max(2, stopCount);
+  const stepH = 164;
+  const totalH = count * stepH;
+  const pts = Array.from({ length: count }, (_, i) => ({
+    x: i % 2 === 0 ? 92 : 268,
+    y: Math.round(i * stepH + stepH / 2)
+  }));
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length; i++) {
+    const p0 = pts[i - 1];
+    const p1 = pts[i];
+    const midY = Math.round((p0.y + p1.y) / 2);
+    d += ` C ${p0.x} ${midY}, ${p1.x} ${midY}, ${p1.x} ${p1.y}`;
+  }
+  return `
+    <svg class="journey-trail-svg" viewBox="0 0 360 ${totalH}" preserveAspectRatio="none" aria-hidden="true">
+      <path
+        d="${d}"
+        fill="none"
+        stroke="var(--border-strong)"
+        stroke-width="8"
+        stroke-linecap="round"
+        stroke-dasharray="14 14"
+        opacity="0.72"
+      />
+    </svg>
   `;
 }
 
@@ -359,21 +419,50 @@ function finishSession() {
 
   if (s.mode === 'placement') {
     const score = s.correctCount;
+    const track = getStudyTrackInfo(state.profile.studyTrack);
     let level = 'inicial';
     let bonusXp = 25;
-    let unlockedMsg = 'Comenzarás en Unidad 1: Contabilidad desde Cero (con guías visuales paso a paso).';
+    let unlockedMsg = `Perfil ${track.label} (${track.levelsCount} niveles): comenzarás desde el Nivel 1 con guías paso a paso.`;
     const autoComplete = [];
 
-    if (score >= 5) {
-      level = 'avanzado';
-      bonusXp = 150;
-      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4', 'u2-l1', 'u2-l2', 'u2-l3');
-      unlockedMsg = '¡Dominas las bases! Desbloqueamos Unidad 3 (Impuestos y Cuentas T) y puedes repasar Unidades 1 y 2 cuando gustes.';
-    } else if (score >= 3) {
-      level = 'intermedio';
-      bonusXp = 80;
-      autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4');
-      unlockedMsg = '¡Buen nivel base! Completamos Unidad 1 y arrancamos en Unidad 2: Partida Doble y Asientos.';
+    if (track.id === 'colegial') {
+      if (score >= 4) {
+        level = 'intermedio';
+        bonusXp = 80;
+        autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4');
+        ensureUnitUnlocked('u1');
+        ensureUnitUnlocked('u2');
+        unlockedMsg = '¡Excelente base colegial! Completamos el Nivel 1 y desbloqueamos el Nivel 2: Partida Doble.';
+      }
+    } else if (track.id === 'profesional') {
+      if (score >= 5) {
+        level = 'avanzado';
+        bonusXp = 200;
+        autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4', 'u2-l1', 'u2-l2', 'u2-l3', 'u3-l1', 'u3-l2', 'u3-l3');
+        ['u1', 'u2', 'u3', 'u4'].forEach(ensureUnitUnlocked);
+        unlockedMsg = '¡Nivel Profesional destacado! Desbloqueamos hasta el Nivel 4 para avanzar por los niveles avanzados (4 al 8).';
+      } else if (score >= 3) {
+        level = 'intermedio';
+        bonusXp = 110;
+        autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4', 'u2-l1', 'u2-l2', 'u2-l3');
+        ['u1', 'u2', 'u3'].forEach(ensureUnitUnlocked);
+        unlockedMsg = '¡Buen dominio profesional! Desbloqueamos el Nivel 3 de tu ruta extensa de 8 niveles.';
+      }
+    } else {
+      // Universitario (5 niveles)
+      if (score >= 5) {
+        level = 'avanzado';
+        bonusXp = 150;
+        autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4', 'u2-l1', 'u2-l2', 'u2-l3');
+        ['u1', 'u2', 'u3'].forEach(ensureUnitUnlocked);
+        unlockedMsg = '¡Dominas las bases! Desbloqueamos el Nivel 3 (Impuestos y Cuentas T) de tu ruta universitaria de 5 niveles.';
+      } else if (score >= 3) {
+        level = 'intermedio';
+        bonusXp = 80;
+        autoComplete.push('u1-l1', 'u1-l2', 'u1-l3', 'u1-l4');
+        ['u1', 'u2'].forEach(ensureUnitUnlocked);
+        unlockedMsg = '¡Buen nivel universitario! Completamos el Nivel 1 y arrancamos en el Nivel 2: Partida Doble.';
+      }
     }
 
     state.placementDone = true;
@@ -487,6 +576,11 @@ function renderOnboarding() {
             </div>
 
             <div class="field">
+              <label>Tu perfil de aprendizaje (define el largo y dificultad de tu ruta)</label>
+              ${renderStudyTrackPickerHTML(d.studyTrack, 'ob')}
+            </div>
+
+            <div class="field">
               <label>Color de tu app</label>
               ${renderColorPickerHTML(d.accentColor, 'ob')}
             </div>
@@ -546,6 +640,7 @@ function renderOnboarding() {
 function renderPlacementIntro() {
   const p = state.profile;
   const mascot = getMascotInfo(p.gender);
+  const track = getStudyTrackInfo(p.studyTrack);
   return `
     <div class="app-shell">
       <div class="main-scroll" style="justify-content:center; padding-top:calc(20px + var(--safe-top));">
@@ -555,7 +650,7 @@ function renderPlacementIntro() {
               <div class="brand-icon">${ICONS.logo}</div>
               <span class="brand-title">ACCOUNTI Studio</span>
             </div>
-            <span class="tag-badge neutral">${esc(p.countryName)}</span>
+            <span class="tag-badge">${track.icon} ${esc(track.label)}</span>
           </div>
 
           <div class="mascot-banner">
@@ -563,14 +658,14 @@ function renderPlacementIntro() {
             <div>
               <h1>¡Hola, ${esc(p.name.split(' ')[0])}!</h1>
               <p class="text-xs muted" style="margin-top:4px;">
-                Soy <strong>${esc(mascot.name)}</strong>. Hagamos un test rápido de 5 preguntas para ubicar tu nivel en NIIF para PYMES.
+                Soy <strong>${esc(mascot.name)}</strong>. Hagamos un test rápido de 5 preguntas ajustado a tu perfil <strong>${esc(track.label)} (${esc(track.levelLabel)})</strong>.
               </p>
             </div>
           </div>
 
           <div style="padding:12px; border-radius:12px; background:var(--surface-alt); border:1px solid var(--border); font-size:12.5px; display:flex; flex-direction:column; gap:4px;">
-            <span>Ventas: <strong>${esc(p.vatName)} (${p.vatRate}%)</strong></span>
-            <span>Renta: <strong>${esc(p.incomeTaxName)} (${p.incomeTaxRate}%)</strong></span>
+            <span>Ruta activa: <strong>${esc(track.label)} · ${track.levelsCount} niveles</strong> (${esc(track.levelLabel)})</span>
+            <span>Ventas: <strong>${esc(p.vatName)} (${p.vatRate}%)</strong> · Renta: <strong>${esc(p.incomeTaxName)} (${p.incomeTaxRate}%)</strong></span>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:10px;">
@@ -579,7 +674,7 @@ function renderPlacementIntro() {
               <span>Hacer test introductorio (2 min)</span>
             </button>
             <button id="btn-skip-placement" class="btn btn-secondary btn-full">
-              Empezar desde cero (Nivel Inicial)
+              Empezar desde el Nivel 1 (${esc(track.label)})
             </button>
           </div>
         </div>
@@ -631,13 +726,14 @@ function renderBottomNav() {
 function renderRutaTab() {
   const units = buildCurriculum(state.profile);
   const all = getAllLessonsFlat();
-  const done = state.progress.completedLessons.length;
-  const pct = Math.round((done / all.length) * 100);
+  const done = all.filter((l) => isLessonCompleted(l.id)).length;
+  const pct = all.length > 0 ? Math.round((done / all.length) * 100) : 0;
   const completedUnitsCount = units.filter((u) => u.lessons.every((l) => isLessonCompleted(l.id))).length;
   const rank = getRankInfo(state.progress.xp);
   const mascot = getMascotInfo(state.profile.gender);
   const accent = state.profile.accentColor || '#0f766e';
   const { vatName } = getTaxCtx(state.profile);
+  const track = getStudyTrackInfo(state.profile.studyTrack);
 
   // Determine the current active unit on the path
   const firstIncompleteUnit = units.find((u) => !u.lessons.every((l) => isLessonCompleted(l.id))) || units[units.length - 1];
@@ -645,29 +741,53 @@ function renderRutaTab() {
     u1: 'Cimientos',
     u2: 'Partida Doble',
     u3: `${vatName} y Mayor`,
-    u4: 'Estados NIIF'
+    u4: 'Estados NIIF',
+    u5: 'Ajustes y PPE',
+    u6: 'Cartera y Planilla',
+    u7: 'Flujos y Provisiones',
+    u8: 'Imp. Diferido y Ratios'
   };
 
-  // Free-standing animated characters (no boxes!) doing different things along the trail
+  // Free-standing animated characters (no boxes!) doing different things along the trail (supports 3, 5, or 8 levels)
   const stopCharacters = [
     {
-      svg: renderMascotActivitySVG(state.profile.gender, accent, 'writing', 112),
+      svg: renderMascotActivitySVG(state.profile.gender, accent, 'writing', 110),
       caption: `${mascot.name} toma apuntes`,
       altAnim: false
     },
     {
-      svg: renderCalcBuddySVG(92, 'happy'),
+      svg: renderCalcBuddySVG(90, 'happy'),
       caption: 'Calcu verifica el cuadre',
       altAnim: true
     },
     {
-      svg: renderMascotActivitySVG(state.profile.gender, accent, 'calculating', 112),
+      svg: renderMascotActivitySVG(state.profile.gender, accent, 'calculating', 110),
       caption: `${mascot.name} calcula el ${vatName}`,
       altAnim: false
     },
     {
-      svg: `<div style="display:flex; align-items:flex-end; gap:0;">${renderMascotActivitySVG(state.profile.gender, accent, 'celebrating', 100)}${renderLedgerBuddySVG(62)}</div>`,
-      caption: '¡Meta NIIF con Librito!',
+      svg: renderLedgerBuddySVG(86),
+      caption: 'Librito ordena los Estados',
+      altAnim: true
+    },
+    {
+      svg: renderMascotActivitySVG(state.profile.gender, accent, 'balancing', 110),
+      caption: `${mascot.name} ajusta cierres`,
+      altAnim: false
+    },
+    {
+      svg: renderScaleBuddySVG(92),
+      caption: 'Balancín revisa planilla',
+      altAnim: true
+    },
+    {
+      svg: `<div style="display:flex; align-items:flex-end; gap:0;">${renderCalcBuddySVG(74, 'happy')}${renderCoinBuddySVG(64)}</div>`,
+      caption: 'Calcu y Monedita: ¡Flujo!',
+      altAnim: false
+    },
+    {
+      svg: `<div style="display:flex; align-items:flex-end; gap:0;">${renderMascotActivitySVG(state.profile.gender, accent, 'celebrating', 100)}${renderLedgerBuddySVG(60)}</div>`,
+      caption: '¡Cima Maestra NIIF!',
       altAnim: true
     }
   ];
@@ -679,10 +799,12 @@ function renderRutaTab() {
     <div class="journey-header pop-in">
       <div class="journey-header-top">
         <div>
-          <div class="section-label">Tu Ruta Contable NIIF</div>
+          <div class="section-label">Perfil ${esc(track.label)} · ${esc(track.levelLabel)}</div>
           <h1 style="margin-top:2px;">Hola, ${esc(state.profile.name.split(' ')[0])}</h1>
         </div>
-        <span class="tag-badge tabular">${completedUnitsCount}/${units.length} niveles</span>
+        <button id="btn-switch-track-shortcut" type="button" class="tag-badge" style="border:none; cursor:pointer;" title="Cambiar perfil académico">
+          ${track.icon} ${completedUnitsCount}/${units.length} niveles
+        </button>
       </div>
       <div style="display:flex; align-items:center; gap:10px;">
         <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -699,18 +821,7 @@ function renderRutaTab() {
     ` : ''}
 
     <div class="journey-canvas pop-in">
-      <!-- Subtle curved S-wave stepping trail connecting the 4 level nodes -->
-      <svg class="journey-trail-svg" viewBox="0 0 360 660" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          d="M 92 82 C 92 155, 268 155, 268 242 C 268 325, 92 325, 92 408 C 92 490, 268 490, 268 574"
-          fill="none"
-          stroke="var(--border-strong)"
-          stroke-width="8"
-          stroke-linecap="round"
-          stroke-dasharray="14 14"
-          opacity="0.72"
-        />
-      </svg>
+      ${buildJourneyTrailSVG(units.length)}
 
       ${units.map((u, idx) => {
         const unitDone = u.lessons.filter((l) => isLessonCompleted(l.id)).length;
@@ -722,7 +833,14 @@ function renderRutaTab() {
         const progressRatio = unitTotal > 0 ? unitDone / unitTotal : 0;
         const dashOffset = ringCircumference * (1 - progressRatio);
         const alignRight = idx % 2 === 1;
-        const charInfo = stopCharacters[idx] || stopCharacters[0];
+        const isLastStop = idx === units.length - 1;
+        const charInfo = isLastStop && units.length < 8
+          ? {
+              svg: `<div style="display:flex; align-items:flex-end; gap:0;">${renderMascotActivitySVG(state.profile.gender, accent, 'celebrating', 98)}${renderCoinBuddySVG(58)}</div>`,
+              caption: `¡Meta ${track.label}!`,
+              altAnim: true
+            }
+          : stopCharacters[idx] || stopCharacters[0];
         const nodeState = unitCompleted ? 'done' : accessible ? 'active' : 'locked';
 
         return `
@@ -802,13 +920,21 @@ function renderUnitDetailView() {
     u1: renderLedgerBuddySVG(74),
     u2: renderScaleBuddySVG(78),
     u3: renderCalcBuddySVG(78, 'happy'),
-    u4: renderCoinBuddySVG(72)
+    u4: renderCoinBuddySVG(72),
+    u5: renderLedgerBuddySVG(74),
+    u6: renderScaleBuddySVG(78),
+    u7: renderCalcBuddySVG(78, 'happy'),
+    u8: renderCoinBuddySVG(74)
   };
   const activityByUnit = {
     u1: 'writing',
     u2: 'balancing',
     u3: 'calculating',
-    u4: 'celebrating'
+    u4: 'celebrating',
+    u5: 'writing',
+    u6: 'balancing',
+    u7: 'calculating',
+    u8: 'celebrating'
   };
 
   return `
@@ -987,14 +1113,26 @@ function renderInfographicView() {
 }
 
 function renderPracticaTab() {
-  const { vatName, vatRate, incomeTaxName, incomeTaxRate, currency, gender, accentColor } = state.profile;
+  const { vatName, vatRate, incomeTaxName, incomeTaxRate, currency, gender, accentColor, studyTrack } = state.profile;
+  const track = getStudyTrackInfo(studyTrack);
+  const trackFocus =
+    track.id === 'colegial'
+      ? `• Ecuación contable con ejemplos cotidianos.<br/>• Asientos básicos de 2 líneas y cálculo sencillo de ganancias.<br/>• Introducción práctica al ${esc(vatName)} (${vatRate}%).`
+      : track.id === 'profesional'
+        ? `• Asientos compuestos de 3–4 cuentas con ${esc(vatName)} (${vatRate}%) y cobro mixto.<br/>• Planilla y retenciones (Sec. 28), depreciación PPE (Sec. 17) y deterioro de cartera.<br/>• Conciliación fiscal de ${esc(incomeTaxName)} (${incRateSafe(incomeTaxRate)}%) con partidas no deducibles.`
+        : `• Construcción de asientos de diario cuadrados (Debe = Haber) con ${esc(vatName)} (${vatRate}%).<br/>• Ajustes de depreciación (Sec. 17) y compras/ventas al crédito.<br/>• Cálculo de Utilidad Neta aplicando ${esc(incomeTaxName)} (${incomeTaxRate}%) bajo NIIF para PYMES.`;
+
+  function incRateSafe(v) {
+    return Number(v) >= 0 ? Number(v) : 25;
+  }
+
   return `
     <section class="card pop-in" style="display:flex; flex-direction:column; gap:14px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
         <div style="display:flex; align-items:center; gap:10px;">
           ${renderMascotSVG(gender, accentColor, 'idle', 58)}
           <div>
-            <div class="section-label">Entrenamiento Infinito</div>
+            <div class="section-label">${track.icon} Perfil ${esc(track.label)} · ${esc(track.levelLabel)}</div>
             <h1 style="margin-top:2px;">Práctica Libre</h1>
           </div>
         </div>
@@ -1005,7 +1143,7 @@ function renderPracticaTab() {
       </div>
 
       <p class="text-sm muted">
-        Genera rondas rápidas de 3 ejercicios (asientos con <strong>${esc(vatName)} ${vatRate}%</strong>, ecuación contable y <strong>${esc(incomeTaxName)} ${incomeTaxRate}%</strong>) en moneda <strong>${esc(currency.trim())}</strong>.
+        Rondas rápidas de 3 ejercicios calibrados a nivel <strong>${esc(track.label)} (${esc(track.levelLabel)})</strong> con <strong>${esc(vatName)} ${vatRate}%</strong> y <strong>${esc(incomeTaxName)} ${incomeTaxRate}%</strong> en moneda <strong>${esc(currency.trim())}</strong>.
       </p>
 
       <button id="btn-start-practice" class="btn btn-primary btn-full">
@@ -1014,15 +1152,13 @@ function renderPracticaTab() {
       </button>
 
       <button id="btn-retake-placement" class="btn btn-secondary btn-full">
-        Repetir test de nivelación (5 preguntas)
+        Repetir test de nivelación (${esc(track.label)})
       </button>
     </section>
 
-    <section class="card pop-in" style="display:flex; flex-direction:column; gap:10px;">
-      <h2>Qué entrenas aquí</h2>
-      <div class="text-sm muted">• Construcción de asientos de diario cuadrados (Debe = Haber) con fichas táctiles.</div>
-      <div class="text-sm muted">• Separación de base imponible vs. débito y crédito fiscal de ${esc(vatName)}.</div>
-      <div class="text-sm muted">• Cálculo de Utilidad Neta aplicando ${esc(incomeTaxName)} según NIIF para PYMES.</div>
+    <section class="card pop-in" style="display:flex; flex-direction:column; gap:8px;">
+      <h2>Qué entrenas en nivel ${esc(track.label)}</h2>
+      <div class="text-sm muted" style="line-height:1.55;">${trackFocus}</div>
     </section>
   `;
 }
@@ -1098,6 +1234,11 @@ function renderPerfilTab() {
         <div class="field">
           <label>Mascota</label>
           ${renderGenderPickerHTML(p.gender, p.accentColor, 'st')}
+        </div>
+
+        <div class="field">
+          <label>Perfil de aprendizaje (cambia largo de la ruta y dificultad)</label>
+          ${renderStudyTrackPickerHTML(p.studyTrack, 'st')}
         </div>
 
         <div class="field">
@@ -1516,8 +1657,8 @@ function renderSessionSummary() {
 
   const acc = sum.total > 0 ? Math.round((sum.correct / sum.total) * 100) : 100;
   const allLessons = getAllLessonsFlat();
-  const totalDone = state.progress.completedLessons.length;
-  const overallPct = Math.round((totalDone / allLessons.length) * 100);
+  const totalDone = allLessons.filter((l) => isLessonCompleted(l.id)).length;
+  const overallPct = allLessons.length > 0 ? Math.round((totalDone / allLessons.length) * 100) : 0;
   const accent = state.profile.accentColor || '#0f766e';
   const mascot = getMascotInfo(state.profile.gender);
   const firstName = state.profile.name ? state.profile.name.split(' ')[0] : 'Estudiante';
@@ -1700,6 +1841,36 @@ function bindEvents() {
         render();
       }
     });
+  });
+
+  // Academic study track selector cards (Colegial / Universitario / Profesional)
+  document.querySelectorAll('.track-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prefix = btn.dataset.trackPrefix;
+      const val = btn.dataset.trackVal;
+      triggerFeedback('tap', state.settings);
+      if (prefix === 'ob') {
+        captureOnboardingDraft();
+        ui.draft.studyTrack = val;
+        render();
+      } else {
+        state.profile.studyTrack = val;
+        ui.activeUnitId = null;
+        ui.pathNotice = '';
+        ui.profileSavedNotice = true;
+        saveState(state);
+        render();
+      }
+    });
+  });
+
+  // Shortcut from Ruta track badge -> Perfil tab to switch track anytime
+  document.getElementById('btn-switch-track-shortcut')?.addEventListener('click', () => {
+    ui.tab = 'perfil';
+    ui.profileSavedNotice = false;
+    triggerFeedback('tap', state.settings);
+    render();
+    window.scrollTo({ top: 0 });
   });
 
   // Color swatches (works in both onboarding 'ob' and profile 'st')

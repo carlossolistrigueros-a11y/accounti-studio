@@ -737,6 +737,49 @@ p { margin: 0; }
   background: var(--primary-soft);
 }
 
+.track-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.track-card {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  border-bottom-width: 3px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+
+.track-card:active {
+  transform: translateY(1.5px);
+}
+
+.track-card.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.track-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
 .color-grid {
   display: flex;
   flex-wrap: wrap;

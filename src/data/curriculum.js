@@ -1,4 +1,39 @@
 import { r2, esc, fmtMoney } from '../lib/storage.js';
+import { buildExtendedUnits } from './advancedCurriculum.js';
+
+export const STUDY_TRACKS = [
+  {
+    id: 'colegial',
+    label: 'Colegial',
+    levelLabel: 'Básico',
+    levelsCount: 3,
+    icon: '🎒',
+    shortDesc: '3 niveles · Guías visuales desde cero',
+    desc: 'Ideal para estudiantes de colegio o principiantes: ejercicios cotidianos, números sencillos y 3 niveles paso a paso.'
+  },
+  {
+    id: 'universitario',
+    label: 'Universitario',
+    levelLabel: 'Intermedio',
+    levelsCount: 5,
+    icon: '🎓',
+    shortDesc: '5 niveles · Ciclo completo y ajustes',
+    desc: 'Enfoque académico universitario: partida doble, impuestos, estados financieros NIIF, inventarios y depreciación.'
+  },
+  {
+    id: 'profesional',
+    label: 'Profesional',
+    levelLabel: 'Avanzado',
+    levelsCount: 8,
+    icon: '💼',
+    shortDesc: '8 niveles · Ruta extensa y progresiva',
+    desc: 'Ruta extensa de complejidad creciente: cartera, planilla, flujos de efectivo, provisiones, impuesto diferido y ratios.'
+  }
+];
+
+export function getStudyTrackInfo(trackId) {
+  return STUDY_TRACKS.find((t) => t.id === trackId) || STUDY_TRACKS[0];
+}
 
 export function getTaxCtx(profile) {
   return {
@@ -6,12 +41,13 @@ export function getTaxCtx(profile) {
     vatName: (profile.vatName || 'IVA').trim(),
     vatRate: Number(profile.vatRate) >= 0 ? Number(profile.vatRate) : 13,
     incName: (profile.incomeTaxName || 'Impuesto de Renta').trim(),
-    incRate: Number(profile.incomeTaxRate) >= 0 ? Number(profile.incomeTaxRate) : 25
+    incRate: Number(profile.incomeTaxRate) >= 0 ? Number(profile.incomeTaxRate) : 25,
+    studyTrack: profile.studyTrack || 'colegial'
   };
 }
 
 export function buildPlacementQuestions(profile) {
-  const { c, vatName, vatRate, incName, incRate } = getTaxCtx(profile);
+  const { c, vatName, vatRate, incName, incRate, studyTrack } = getTaxCtx(profile);
   const saleBase = 1000;
   const saleVat = r2((saleBase * vatRate) / 100);
   const saleTotal = r2(saleBase + saleVat);
@@ -19,6 +55,149 @@ export function buildPlacementQuestions(profile) {
   const incTax = r2((preTax * incRate) / 100);
   const netIncome = r2(preTax - incTax);
 
+  if (studyTrack === 'colegial') {
+    const simpleBase = 200;
+    const simpleVat = r2((simpleBase * vatRate) / 100);
+    const simpleTotal = r2(simpleBase + simpleVat);
+    return [
+      {
+        id: 'pc1',
+        topic: 'Lo que tienes vs. lo que debes',
+        type: 'equation',
+        prompt: `Tu emprendimiento escolar tiene cosas por ${fmtMoney(1000, c)} (Activo) y una deuda de ${fmtMoney(300, c)} (Pasivo). ¿Cuánto es realmente tuyo (Patrimonio)?`,
+        equation: { activo: 1000, pasivo: 300, patrimonio: null },
+        answer: 700,
+        choices: [700, 1300, 300, 500],
+        explanation: `Lo realmente tuyo (Patrimonio) es Activo (${fmtMoney(1000, c)}) − Pasivo (${fmtMoney(300, c)}) = ${fmtMoney(700, c)}.`
+      },
+      {
+        id: 'pc2',
+        topic: 'Ganancia del negocio',
+        type: 'mcq',
+        prompt: `Vendiste limonada y snacks por ${fmtMoney(500, c)} y gastaste ${fmtMoney(320, c)} en ingredientes. ¿Cuál fue tu ganancia?`,
+        options: [fmtMoney(180, c), fmtMoney(820, c), fmtMoney(500, c), fmtMoney(320, c)],
+        correctIndex: 0,
+        explanation: `Ganancia = Ingresos (${fmtMoney(500, c)}) − Gastos (${fmtMoney(320, c)}) = ${fmtMoney(180, c)}.`
+      },
+      {
+        id: 'pc3',
+        topic: 'Activos vs. Pasivos',
+        type: 'mcq',
+        prompt: 'Si pides un préstamo al banco para comprar una computadora para el negocio, ¿qué es ese préstamo?',
+        options: [
+          'Un Pasivo (una deuda que debes pagar)',
+          'Un Ingreso (ganancia del mes)',
+          'Un Gasto de publicidad',
+          'Patrimonio 100% propio'
+        ],
+        correctIndex: 0,
+        explanation: 'Un préstamo es dinero ajeno que debes devolver: por eso siempre es un Pasivo.'
+      },
+      {
+        id: 'pc4',
+        topic: 'Debe y Haber básico',
+        type: 'mcq',
+        prompt: 'Cuando entra dinero en efectivo a tu caja, ¿en qué columna del cuaderno contable anotas ese aumento?',
+        options: [
+          'En el DEBE (lado izquierdo)',
+          'En el HABER (lado derecho)',
+          'No se anota hasta fin de año',
+          'Solo se escribe en una nota aparte'
+        ],
+        correctIndex: 0,
+        explanation: 'El efectivo es un Activo, y todos los Activos aumentan en el DEBE (columna izquierda).'
+      },
+      {
+        id: 'pc5',
+        topic: `Impuesto ${vatName} sencillo`,
+        type: 'mcq',
+        prompt: `Vendes una mochila en ${fmtMoney(simpleBase, c)} más ${vatName} (${vatRate}% = ${fmtMoney(simpleVat, c)}). ¿Cuánto paga el cliente en total?`,
+        options: [
+          fmtMoney(simpleTotal, c),
+          fmtMoney(simpleBase, c),
+          fmtMoney(r2(simpleBase - simpleVat), c),
+          fmtMoney(simpleVat, c)
+        ],
+        correctIndex: 0,
+        explanation: `El cliente paga el precio (${fmtMoney(simpleBase, c)}) más el ${vatName} (${fmtMoney(simpleVat, c)}) = ${fmtMoney(simpleTotal, c)}.`
+      }
+    ];
+  }
+
+  if (studyTrack === 'profesional') {
+    const depAnnual = 2500; // (15000 - 2500) / 5
+    const taxableProf = 12000;
+    const taxProf = r2((taxableProf * incRate) / 100);
+    return [
+      {
+        id: 'pp1',
+        topic: 'Devengo y Reconocimiento (Sec. 2)',
+        type: 'mcq',
+        prompt: 'Una consultora cobra por adelantado ' + fmtMoney(6000, c) + ' por un contrato anual de asesoría que inicia el próximo mes. ¿Qué reconoce hoy según NIIF para PYMES?',
+        options: [
+          'Efectivo (Debe) y Pasivo por Ingresos Diferidos / Anticipo de Clientes (Haber)',
+          'Efectivo (Debe) e Ingresos por Servicios (Haber) por el 100%',
+          'Cuentas por Cobrar (Debe) e Ingresos (Haber)',
+          'No se realiza ningún registro contable hoy'
+        ],
+        correctIndex: 0,
+        explanation: 'Mientras no se haya prestado el servicio, existe una obligación de desempeño (Pasivo Corriente), no un ingreso devengado.'
+      },
+      {
+        id: 'pp2',
+        topic: `Liquidación Neta de ${vatName}`,
+        type: 'mcq',
+        prompt: `En el mes acumulaste ${vatName} Débito Fiscal por ${fmtMoney(1300, c)} y ${vatName} Crédito Fiscal por ${fmtMoney(1750, c)}. ¿Cómo se presenta el saldo al cierre?`,
+        options: [
+          `Activo Corriente (${vatName} Saldo a Favor) por ${fmtMoney(450, c)}`,
+          `Pasivo Corriente (${vatName} por Pagar) por ${fmtMoney(450, c)}`,
+          `Gasto Operativo por ${fmtMoney(450, c)}`,
+          `Ingreso Financiero por ${fmtMoney(3050, c)}`
+        ],
+        correctIndex: 0,
+        explanation: `Cuando el Crédito Fiscal (${fmtMoney(1750, c)}) supera al Débito (${fmtMoney(1300, c)}), queda un Saldo a Favor de ${fmtMoney(450, c)} (Activo Corriente aplicable al mes siguiente).`
+      },
+      {
+        id: 'pp3',
+        topic: 'Depreciación PPE (Sección 17)',
+        type: 'mcq',
+        prompt: `Equipo adquirido en ${fmtMoney(15000, c)}, valor residual ${fmtMoney(2500, c)}, vida útil 5 años en línea recta. ¿Cuál es la depreciación anual?`,
+        options: [fmtMoney(depAnnual, c), fmtMoney(3000, c), fmtMoney(3500, c), fmtMoney(12500, c)],
+        correctIndex: 0,
+        explanation: `Importe depreciable = ${fmtMoney(15000, c)} − ${fmtMoney(2500, c)} = ${fmtMoney(12500, c)}. Entre 5 años = ${fmtMoney(depAnnual, c)} anuales.`
+      },
+      {
+        id: 'pp4',
+        topic: 'Flujos de Efectivo (Sección 7)',
+        type: 'mcq',
+        prompt: 'Bajo la Sección 7 de NIIF para PYMES, ¿dónde se clasifica el pago de contado por la compra de maquinaria industrial?',
+        options: [
+          'Actividades de Inversión',
+          'Actividades de Operación',
+          'Actividades de Financiación',
+          'Estado de Cambios en el Patrimonio'
+        ],
+        correctIndex: 0,
+        explanation: 'Las adquisiciones y ventas de Propiedades, Planta y Equipo (activos a largo plazo) pertenecen a Actividades de Inversión.'
+      },
+      {
+        id: 'pp5',
+        topic: `Conciliación Fiscal (${incName} · Sec. 29)`,
+        type: 'mcq',
+        prompt: `Utilidad Contable: ${fmtMoney(10000, c)}. Multas fiscales NO deducibles: ${fmtMoney(2000, c)}. Con tasa de ${incName} del ${incRate}%, ¿cuál es el impuesto corriente?`,
+        options: [
+          fmtMoney(taxProf, c),
+          fmtMoney(r2((10000 * incRate) / 100), c),
+          fmtMoney(r2((8000 * incRate) / 100), c),
+          fmtMoney(2000, c)
+        ],
+        correctIndex: 0,
+        explanation: `Las multas no deducibles se suman a la base: Renta Imponible = ${fmtMoney(12000, c)}. Al ${incRate}% = ${fmtMoney(taxProf, c)}.`
+      }
+    ];
+  }
+
+  // Universitario (Intermedio)
   return [
     {
       id: 'p1',
@@ -90,7 +269,8 @@ export function buildPlacementQuestions(profile) {
 }
 
 export function buildCurriculum(profile) {
-  const { c, vatName, vatRate, incName, incRate } = getTaxCtx(profile);
+  const ctx = getTaxCtx(profile);
+  const { c, vatName, vatRate, incName, incRate, studyTrack } = ctx;
 
   const vSaleBase = 1000;
   const vSaleTax = r2((vSaleBase * vatRate) / 100);
@@ -112,7 +292,7 @@ export function buildCurriculum(profile) {
   const capSaleTax = r2((capSaleBase * vatRate) / 100);
   const capSaleTotal = r2(capSaleBase + capSaleTax);
 
-  return [
+  const baseUnits = [
     {
       id: 'u1',
       number: 1,
@@ -704,21 +884,146 @@ export function buildCurriculum(profile) {
       ]
     }
   ];
+
+  // Colegial (Básico): 3 niveles enfocados en cimientos visuales, partida doble básica e impuesto sencillo
+  if (studyTrack === 'colegial') {
+    return baseUnits.slice(0, 3);
+  }
+
+  const extendedUnits = buildExtendedUnits(ctx);
+
+  // Universitario (Intermedio): 5 niveles (ciclo completo + ajustes de cierre, inventarios y depreciación)
+  if (studyTrack === 'universitario') {
+    return [...baseUnits, extendedUnits[0]];
+  }
+
+  // Profesional (Avanzado): 8 niveles extensos con complejidad creciente
+  return [...baseUnits, ...extendedUnits];
 }
 
 export function generatePracticeStep(profile) {
-  const { c, vatName, vatRate, incName, incRate } = getTaxCtx(profile);
-  const bases = [500, 1000, 1500, 2000, 2500, 4000];
+  const { c, vatName, vatRate, incName, incRate, studyTrack } = getTaxCtx(profile);
+
+  // Colegial (Básico): ejercicios amigables y números sencillos
+  if (studyTrack === 'colegial') {
+    const simpleBases = [200, 400, 500, 800, 1000];
+    const b = simpleBases[Math.floor(Math.random() * simpleBases.length)];
+    const debt = r2(b * 0.4);
+    const equity = r2(b - debt);
+    const exp = r2(b * 0.6);
+    const profit = r2(b - exp);
+    const vat = r2((b * vatRate) / 100);
+    const total = r2(b + vat);
+
+    const basicTemplates = [
+      () => ({
+        type: 'equation',
+        prompt: `[Colegial] Tu negocio escolar tiene Activos por ${fmtMoney(b, c)} y deudas (Pasivos) por ${fmtMoney(debt, c)}. ¿Cuál es tu Patrimonio propio?`,
+        equation: { activo: b, pasivo: debt, patrimonio: null },
+        answer: equity,
+        choices: [equity, r2(b + debt), debt, r2(b / 2)],
+        explanation: `Patrimonio = Activo (${fmtMoney(b, c)}) − Pasivo (${fmtMoney(debt, c)}) = ${fmtMoney(equity, c)}.`
+      }),
+      () => ({
+        type: 'journal',
+        prompt: `[Colegial] Aportas ${fmtMoney(b, c)} en efectivo para abrir tu emprendimiento escolar. Registra el asiento:`,
+        hint: `El efectivo sube en el Debe (${fmtMoney(b, c)}) y tu Capital sube en el Haber (${fmtMoney(b, c)}).`,
+        accounts: ['Efectivo y Bancos', 'Capital Social', 'Cuentas por Pagar', 'Gastos Operativos'],
+        amountChips: [b, r2(b / 2)],
+        expected: [
+          { account: 'Efectivo y Bancos', side: 'debe', amount: b },
+          { account: 'Capital Social', side: 'haber', amount: b }
+        ],
+        explanation: `Efectivo (Activo) sube en el Debe y Capital Social (Patrimonio) sube en el Haber por ${fmtMoney(b, c)}.`
+      }),
+      () => ({
+        type: 'mcq',
+        prompt: `[Colegial] En la feria estudiantil vendiste ${fmtMoney(b, c)} y gastaste ${fmtMoney(exp, c)} en materiales. ¿Cuál fue tu ganancia?`,
+        options: [fmtMoney(profit, c), fmtMoney(r2(b + exp), c), fmtMoney(exp, c), fmtMoney(b, c)],
+        correctIndex: 0,
+        explanation: `Ganancia = Ventas (${fmtMoney(b, c)}) − Gastos (${fmtMoney(exp, c)}) = ${fmtMoney(profit, c)}.`
+      }),
+      () => ({
+        type: 'mcq',
+        prompt: `[Colegial] Vendes un producto en ${fmtMoney(b, c)} más ${vatName} (${vatRate}% = ${fmtMoney(vat, c)}). ¿Cuánto cobra la caja en total?`,
+        options: [fmtMoney(total, c), fmtMoney(b, c), fmtMoney(r2(b - vat), c), fmtMoney(vat, c)],
+        correctIndex: 0,
+        explanation: `El cliente paga el precio (${fmtMoney(b, c)}) + ${vatName} (${fmtMoney(vat, c)}) = ${fmtMoney(total, c)}.`
+      })
+    ];
+    return basicTemplates[Math.floor(Math.random() * basicTemplates.length)]();
+  }
+
+  const bases = [1000, 1500, 2000, 2500, 4000, 5000];
   const base = bases[Math.floor(Math.random() * bases.length)];
   const vat = r2((base * vatRate) / 100);
   const total = r2(base + vat);
   const inc = r2((base * incRate) / 100);
   const net = r2(base - inc);
 
-  const templates = [
+  // Profesional (Avanzado): ejercicios complejos NIIF PYMES
+  if (studyTrack === 'profesional') {
+    const halfCash = r2(total / 2);
+    const halfAr = r2(total - halfCash);
+    const nonDed = 1000;
+    const taxProf = r2(((base + nonDed) * incRate) / 100);
+    const eqCost = base * 4;
+    const eqResidual = base;
+    const depYr = r2((eqCost - eqResidual) / 5);
+    const empWithhold = r2(base * 0.1);
+    const netPay = r2(base - empWithhold);
+
+    const proTemplates = [
+      () => ({
+        type: 'journal',
+        prompt: `[Profesional] Facturas servicios por ${fmtMoney(base, c)} + ${vatName} (${vatRate}% = ${fmtMoney(vat, c)}; Total ${fmtMoney(total, c)}). El cliente transfiere ${fmtMoney(halfCash, c)} hoy y queda debiendo ${fmtMoney(halfAr, c)} a 30 días:`,
+        hint: `Debe: Bancos (${fmtMoney(halfCash, c)}) y CxC (${fmtMoney(halfAr, c)}). Haber: Ingresos (${fmtMoney(base, c)}) y ${vatName} por Pagar (${fmtMoney(vat, c)}).`,
+        accounts: ['Efectivo y Bancos', 'Cuentas por Cobrar', 'Ingresos por Servicios', `${vatName} por Pagar`],
+        amountChips: [halfCash, base, vat],
+        expected: [
+          { account: 'Efectivo y Bancos', side: 'debe', amount: halfCash },
+          { account: 'Cuentas por Cobrar', side: 'debe', amount: halfAr },
+          { account: 'Ingresos por Servicios', side: 'haber', amount: base },
+          { account: `${vatName} por Pagar`, side: 'haber', amount: vat }
+        ],
+        explanation: `Asiento compuesto de 4 líneas cuadrado en ${fmtMoney(total, c)}: combina liquidez inmediata, cartera por cobrar, ingreso neto y débito fiscal.`
+      }),
+      () => ({
+        type: 'journal',
+        prompt: `[Profesional · Sec. 28] Registra la planilla mensual: Salario Bruto ${fmtMoney(base, c)}, Retenciones obreras ${fmtMoney(empWithhold, c)} y pago neto bancario ${fmtMoney(netPay, c)}:`,
+        hint: `Debe: Gasto por Salarios (${fmtMoney(base, c)}). Haber: Retenciones por Pagar (${fmtMoney(empWithhold, c)}) y Efectivo y Bancos (${fmtMoney(netPay, c)}).`,
+        accounts: ['Gasto por Salarios', 'Retenciones por Pagar', 'Efectivo y Bancos', 'Cargas Patronales por Pagar'],
+        amountChips: [base, empWithhold, netPay],
+        expected: [
+          { account: 'Gasto por Salarios', side: 'debe', amount: base },
+          { account: 'Retenciones por Pagar', side: 'haber', amount: empWithhold },
+          { account: 'Efectivo y Bancos', side: 'haber', amount: netPay }
+        ],
+        explanation: `El gasto por salarios siempre se registra bruto (${fmtMoney(base, c)}); las retenciones quedan en pasivo corriente hasta enterarlas.`
+      }),
+      () => ({
+        type: 'mcq',
+        prompt: `[Profesional · Sec. 29] Utilidad Contable ${fmtMoney(base, c)} + multas NO deducibles ${fmtMoney(nonDed, c)}. Con tasa ${incName} de ${incRate}%, ¿cuál es el impuesto corriente a pagar?`,
+        options: [fmtMoney(taxProf, c), fmtMoney(inc, c), fmtMoney(r2(((base - nonDed) * incRate) / 100), c), fmtMoney(nonDed, c)],
+        correctIndex: 0,
+        explanation: `Renta Imponible = ${fmtMoney(base + nonDed, c)}. Multiplicado por ${incRate}% = ${fmtMoney(taxProf, c)}.`
+      }),
+      () => ({
+        type: 'mcq',
+        prompt: `[Profesional · Sec. 17] Maquinaria con costo ${fmtMoney(eqCost, c)}, valor residual ${fmtMoney(eqResidual, c)} y vida útil 5 años. ¿Cuál es la depreciación anual en línea recta?`,
+        options: [fmtMoney(depYr, c), fmtMoney(r2(eqCost / 5), c), fmtMoney(r2(eqCost - eqResidual), c), fmtMoney(r2(depYr / 2), c)],
+        correctIndex: 0,
+        explanation: `(${fmtMoney(eqCost, c)} − ${fmtMoney(eqResidual, c)}) ÷ 5 años = ${fmtMoney(depYr, c)} por año.`
+      })
+    ];
+    return proTemplates[Math.floor(Math.random() * proTemplates.length)]();
+  }
+
+  // Universitario (Intermedio)
+  const uniTemplates = [
     () => ({
       type: 'journal',
-      prompt: `[Práctica] Venta de contado de mercadería por ${fmtMoney(base, c)} más ${vatName} (${vatRate}%).`,
+      prompt: `[Universitario] Venta de contado de mercadería por ${fmtMoney(base, c)} más ${vatName} (${vatRate}%).`,
       hint: `Debe: Efectivo (${fmtMoney(total, c)}). Haber: Ingresos por Ventas (${fmtMoney(base, c)}) y ${vatName} por Pagar (${fmtMoney(vat, c)}).`,
       accounts: ['Efectivo y Bancos', 'Ingresos por Ventas', `${vatName} por Pagar`, 'Cuentas por Cobrar'],
       amountChips: [total, base, vat],
@@ -731,7 +1036,7 @@ export function generatePracticeStep(profile) {
     }),
     () => ({
       type: 'journal',
-      prompt: `[Práctica] Compra al crédito de inventario por ${fmtMoney(base, c)} más ${vatName} (${vatRate}%).`,
+      prompt: `[Universitario] Compra al crédito de inventario por ${fmtMoney(base, c)} más ${vatName} (${vatRate}%).`,
       hint: `Debe: Inventarios (${fmtMoney(base, c)}) y ${vatName} Crédito Fiscal (${fmtMoney(vat, c)}). Haber: Cuentas por Pagar (${fmtMoney(total, c)}).`,
       accounts: ['Inventarios', `${vatName} Crédito Fiscal`, 'Cuentas por Pagar', 'Efectivo y Bancos'],
       amountChips: [base, vat, total],
@@ -743,21 +1048,25 @@ export function generatePracticeStep(profile) {
       explanation: `Inventarios (${fmtMoney(base, c)}) y ${vatName} Crédito Fiscal (${fmtMoney(vat, c)}) van al Debe; la obligación total (${fmtMoney(total, c)}) va a Cuentas por Pagar en el Haber.`
     }),
     () => ({
-      type: 'equation',
-      prompt: `[Práctica] Una PYME reporta Activos por ${fmtMoney(base * 3, c)} y Pasivos por ${fmtMoney(base, c)}. ¿Cuál es su Patrimonio?`,
-      equation: { activo: base * 3, pasivo: base, patrimonio: null },
-      answer: base * 2,
-      choices: [base * 2, base * 4, base, r2(base * 1.5)],
-      explanation: `Patrimonio = Activo − Pasivo = ${fmtMoney(base * 3, c)} − ${fmtMoney(base, c)} = ${fmtMoney(base * 2, c)}.`
+      type: 'journal',
+      prompt: `[Universitario · Sec. 17] Registra el ajuste de depreciación anual de equipo por ${fmtMoney(base, c)}:`,
+      hint: `Debe: Gasto por Depreciación (${fmtMoney(base, c)}). Haber: Depreciación Acumulada (${fmtMoney(base, c)}).`,
+      accounts: ['Gasto por Depreciación', 'Depreciación Acumulada', 'Propiedades, Planta y Equipo', 'Efectivo y Bancos'],
+      amountChips: [base, r2(base / 2)],
+      expected: [
+        { account: 'Gasto por Depreciación', side: 'debe', amount: base },
+        { account: 'Depreciación Acumulada', side: 'haber', amount: base }
+      ],
+      explanation: `La depreciación reconoce el desgaste del activo en el Debe y acumula la cuenta reguladora en el Haber.`
     }),
     () => ({
       type: 'mcq',
-      prompt: `[Práctica] Si la Utilidad antes de impuestos de una PYME es ${fmtMoney(base, c)} y el ${incName} es ${incRate}%, ¿cuál es la Utilidad Neta?`,
+      prompt: `[Universitario] Si la Utilidad antes de impuestos de una PYME es ${fmtMoney(base, c)} y el ${incName} es ${incRate}%, ¿cuál es la Utilidad Neta?`,
       options: [fmtMoney(net, c), fmtMoney(inc, c), fmtMoney(r2(base + inc), c), fmtMoney(r2(base / 2), c)],
       correctIndex: 0,
       explanation: `${incName} = ${fmtMoney(inc, c)}. Utilidad Neta = ${fmtMoney(base, c)} − ${fmtMoney(inc, c)} = ${fmtMoney(net, c)}.`
     })
   ];
 
-  return templates[Math.floor(Math.random() * templates.length)]();
+  return uniTemplates[Math.floor(Math.random() * uniTemplates.length)]();
 }
