@@ -579,20 +579,21 @@ export function renderUnitInfographic(unitId, profile) {
   }
 
   // ==================== UNIDAD 4 ====================
-  const rev = 12000;
-  const cogs = 5200;
-  const gross = r2(rev - cogs);
-  const opex = 3800;
-  const preTax = r2(gross - opex);
-  const taxInc = r2((preTax * incRate) / 100);
-  const net = r2(preTax - taxInc);
-  const initialCap = 10000;
-  const totalEquity = r2(initialCap + net);
-  const otherLiab = 4000;
-  const totalLiab = r2(otherLiab + taxInc);
-  const totalAssets = r2(totalLiab + totalEquity);
+  if (unitId === 'u4') {
+    const rev = 12000;
+    const cogs = 5200;
+    const gross = r2(rev - cogs);
+    const opex = 3800;
+    const preTax = r2(gross - opex);
+    const taxInc = r2((preTax * incRate) / 100);
+    const net = r2(preTax - taxInc);
+    const initialCap = 10000;
+    const totalEquity = r2(initialCap + net);
+    const otherLiab = 4000;
+    const totalLiab = r2(otherLiab + taxInc);
+    const totalAssets = r2(totalLiab + totalEquity);
 
-  return {
+    return {
     unitNumber: 4,
     title: 'Infografía · Unidad 4: Estados Financieros NIIF PYMES',
     subtitle: `Secciones 3, 4, 5, 6, 7 y 29 · De Resultados e ${incName} (${incRate}%) hasta Situación Financiera`,
@@ -727,7 +728,330 @@ export function renderUnitInfographic(unitId, profile) {
             `Calculas la cascada completa del Resultado Integral hasta la Utilidad Neta descontando el ${esc(incName)}.`,
             'Entiendes cómo la Utilidad Neta y los impuestos conectan Resultados con Situación Financiera.'
           ],
-          `¡Dominaste todo el recorrido contable junto a ${esc(mascot.name)}! Ya tienes bases sólidas de Contaduría Privada.`
+          `¡Gran dominio de Estados Financieros junto a ${esc(mascot.name)}!`
+        )}
+      </div>
+    `
+    };
+  }
+
+  // ==================== UNIDAD 5 ====================
+  if (unitId === 'u5') {
+    return {
+      unitNumber: 5,
+      title: 'Infografía · Nivel 5: Inventarios, Depreciación y Ajustes',
+      subtitle: 'Secciones 13 y 17 NIIF PYMES · Costo de ventas, Línea Recta y gastos devengados',
+      html: `
+        <div class="infographic-poster">
+          ${renderHeroBanner(
+            profile,
+            accent,
+            5,
+            'Ajustes de Cierre, Inventarios y PPE',
+            'Cómo reflejar el costo real de la mercadería vendida, el desgaste de activos y los devengados.',
+            ['Sec. 13 Inventarios', 'Sec. 17 PPE', 'Ajustes de Cierre'],
+            'happy'
+          )}
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">1</span> Inventarios (Sección 13 NIIF PYMES)</div>
+            <div class="grid-2">
+              <div class="visual-detail" style="background:rgba(21,128,61,0.09); border-top:3px solid #15803d;">
+                <strong style="color:#15803d; font-size:11.8px;">✓ PERMITIDOS</strong>
+                <span class="text-xs"><strong>PEPS (FIFO)</strong>, <strong>Costo Promedio Ponderado</strong> e Identificación Específica.</span>
+              </div>
+              <div class="visual-detail" style="background:rgba(220,38,38,0.09); border-top:3px solid #dc2626;">
+                <strong style="color:#dc2626; font-size:11.8px;">✕ PROHIBIDO</strong>
+                <span class="text-xs"><strong>UEPS (LIFO)</strong> está expresamente prohibido por la Sección 13.18.</span>
+              </div>
+            </div>
+            <div class="info-formula">
+              <strong>Asiento de salida de bodega:</strong> Debe <em>Costo de Ventas</em> / Haber <em>Inventarios</em>.
+            </div>
+          </div>
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">2</span> Depreciación en Línea Recta (Sección 17)</div>
+            <div class="info-formula">
+              <strong>Depreciación Anual</strong> = (Costo Histórico − Valor Residual) ÷ Vida Útil
+            </div>
+            <div class="info-case-box">
+              <div class="info-case-head">
+                <span>Ejemplo · Maquinaria (${fmtMoney(12000, c)}, residual ${fmtMoney(2000, c)}, 5 años)</span>
+                <span class="tabular" style="color:var(--primary);">${fmtMoney(2000, c)}/año</span>
+              </div>
+              <div class="info-case-body" style="padding:0;">
+                <div class="stmt-row"><span>Gasto por Depreciación (Resultados)</span><strong class="tabular" style="color:#0f766e;">DEBE ${fmtMoney(2000, c)}</strong></div>
+                <div class="stmt-row"><span>&nbsp;&nbsp;Depreciación Acumulada (Reguladora Activo)</span><strong class="tabular" style="color:#2563eb;">HABER ${fmtMoney(2000, c)}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">3</span> Gastos Pagados por Anticipado (Devengo)</div>
+            <div class="info-formula">
+              Si pagas ${fmtMoney(3600, c)} por 12 meses de alquiler, al cierre de cada mes amortizas <strong>${fmtMoney(300, c)}</strong>:<br/>
+              <strong>DEBE</strong> Gasto por Alquiler (${fmtMoney(300, c)}) / <strong>HABER</strong> Gastos Pagados por Anticipado (${fmtMoney(300, c)}).
+            </div>
+            ${renderMascotTip(
+              profile,
+              accent,
+              'idle',
+              'Clave de cierre mensual',
+              'Los terrenos no se deprecian y nunca rebajes el costo histórico del activo directamente: usa siempre la cuenta <strong>Depreciación Acumulada</strong>.'
+            )}
+          </div>
+
+          ${renderChecklistFooter(
+            profile,
+            accent,
+            [
+              'Registras el Costo de Ventas contra Inventarios en cada venta de mercadería.',
+              'Calculas y contabilizas depreciación en línea recta respetando el valor residual.',
+              'Ajustas mes a mes los gastos pagados por anticipado para estados financieros fieles.'
+            ],
+            '¡Tu dominio de los ajustes de cierre ya tiene nivel profesional!'
+          )}
+        </div>
+      `
+    };
+  }
+
+  // ==================== UNIDAD 6 ====================
+  if (unitId === 'u6') {
+    return {
+      unitNumber: 6,
+      title: 'Infografía · Nivel 6: Cartera (Sec. 11) y Planilla (Sec. 28)',
+      subtitle: 'Deterioro de Cuentas por Cobrar, Salarios Brutos, Retenciones y Cargas Patronales',
+      html: `
+        <div class="infographic-poster">
+          ${renderHeroBanner(
+            profile,
+            accent,
+            6,
+            'Deterioro de Cartera y Planilla',
+            'Control profesional de cuentas incobrables y costos laborales bajo NIIF para PYMES.',
+            ['Sec. 11 Deterioro', 'Sec. 28 Beneficios', 'Nómina y Cargas'],
+            'happy'
+          )}
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">1</span> Deterioro de Cuentas por Cobrar (Sec. 11.21)</div>
+            <div class="info-case-box">
+              <div class="info-case-head">
+                <span>Cartera ${fmtMoney(20000, c)} · Deterioro estimado 5%</span>
+                <span class="tabular" style="color:var(--error);">${fmtMoney(1000, c)}</span>
+              </div>
+              <div class="info-case-body" style="padding:0;">
+                <div class="stmt-row"><span>Gasto por Deterioro de Cartera</span><strong class="tabular" style="color:#0f766e;">DEBE ${fmtMoney(1000, c)}</strong></div>
+                <div class="stmt-row"><span>&nbsp;&nbsp;Estimación para Incobrables (Correctora Activo)</span><strong class="tabular" style="color:#2563eb;">HABER ${fmtMoney(1000, c)}</strong></div>
+                <div class="stmt-row bold"><span>Valor Neto en Balance (CxC − Estimación)</span><span class="tabular">${fmtMoney(19000, c)}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">2</span> Anatomía de la Planilla Mensual (Sec. 28)</div>
+            <div class="info-case-box">
+              <div class="info-case-head">
+                <span>Asiento de Nómina · Salario Bruto ${fmtMoney(8000, c)}</span>
+                <span class="tabular" style="color:var(--success);">Cuadrado ✓</span>
+              </div>
+              <div class="info-case-body" style="padding:0;">
+                <div class="stmt-row"><span>Gasto por Salarios (100% Bruto)</span><strong class="tabular" style="color:#0f766e;">DEBE ${fmtMoney(8000, c)}</strong></div>
+                <div class="stmt-row"><span>&nbsp;&nbsp;Retenciones Obreras por Pagar (Pasivo)</span><strong class="tabular" style="color:#b45309;">HABER ${fmtMoney(800, c)}</strong></div>
+                <div class="stmt-row"><span>&nbsp;&nbsp;Efectivo y Bancos (Salario Neto transferido)</span><strong class="tabular" style="color:#2563eb;">HABER ${fmtMoney(7200, c)}</strong></div>
+              </div>
+            </div>
+            <div class="info-formula">
+              <strong>Cargas Patronales y Aguinaldo:</strong> Se devengan mes a mes contra <em>Pasivos Acumulados</em> (nunca solo cuando se desembolsan en diciembre).
+            </div>
+            ${renderMascotTip(
+              profile,
+              accent,
+              'idle',
+              'Error costoso a evitar',
+              `Contabilizar solo el neto transferido (${fmtMoney(7200, c)}) oculta las obligaciones retenidas al trabajador y subestima el costo real de tu equipo.`
+            )}
+          </div>
+
+          ${renderChecklistFooter(
+            profile,
+            accent,
+            [
+              'Presentas las Cuentas por Cobrar netas de su Estimación para Incobrables.',
+              'Registras la planilla por el salario bruto separando retenciones por pagar y neto bancario.',
+              'Provisionas cargas patronales y beneficios a corto plazo cada mes bajo Sección 28.'
+            ],
+            '¡Excelente criterio técnico! Sigamos con Flujos de Efectivo y Provisiones en el Nivel 7.'
+          )}
+        </div>
+      `
+    };
+  }
+
+  // ==================== UNIDAD 7 ====================
+  if (unitId === 'u7') {
+    return {
+      unitNumber: 7,
+      title: 'Infografía · Nivel 7: Flujos, Patrimonio y Provisiones',
+      subtitle: 'Secciones 6, 7 y 21 NIIF PYMES · Operación/Inversión/Financiación, Dividendos y Garantías',
+      html: `
+        <div class="infographic-poster">
+          ${renderHeroBanner(
+            profile,
+            accent,
+            7,
+            'Flujos de Efectivo, Patrimonio y Provisiones',
+            'Domina la liquidez real, los movimientos del patrimonio y el reconocimiento de provisiones.',
+            ['Sec. 7 Flujos', 'Sec. 6 Patrimonio', 'Sec. 21 Provisiones'],
+            'happy'
+          )}
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">1</span> Los 3 Bloques del Flujo de Efectivo (Sección 7)</div>
+            <div class="info-formula"><strong>1. Operación:</strong> Cobros a clientes, pagos a proveedores, salarios e impuestos del giro normal.</div>
+            <div class="info-formula"><strong>2. Inversión:</strong> Compra o venta de maquinaria, equipo, vehículos o inversiones a largo plazo.</div>
+            <div class="info-formula"><strong>3. Financiación:</strong> Préstamos bancarios recibidos/pagados, aportes de capital y pago de dividendos.</div>
+          </div>
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">2</span> Cambios en Patrimonio (Sec. 6) y Dividendos</div>
+            <div class="info-formula">
+              <strong>Patrimonio Final</strong> = Patrimonio Inicial + Aportes + Utilidad Neta − Dividendos Decretados
+            </div>
+            <div class="info-mistake-card">
+              <span class="info-mistake-bad">✕ Registrar dividendos como gasto en el Estado de Resultados.</span>
+              <span class="info-mistake-good">✓ Los dividendos rebajan <strong>Utilidades Retenidas</strong> (Patrimonio) contra Dividendos por Pagar.</span>
+            </div>
+          </div>
+
+          <div class="info-block">
+            <div class="info-block-title"><span class="info-block-num">3</span> Test de los 3 Criterios para Provisiones (Sec. 21)</div>
+            <div class="info-formula">
+              Solo reconoces una <strong>Provisión</strong> en el Balance si se cumplen los 3 requisitos: <strong>(1)</strong> Obligación presente por suceso pasado, <strong>(2)</strong> Salida probable (&gt;50%), y <strong>(3)</strong> Estimación fiable. Si falta alguno, solo se revela en Notas como <em>Pasivo Contingente</em>.
+            </div>
+            ${renderMascotTip(
+              profile,
+              accent,
+              'happy',
+              'Visión de director financiero',
+              'Un negocio rentable en Resultados pero con Flujo de Operación negativo está en alerta roja de liquidez: revisa cobranza e inventarios.'
+            )}
+          </div>
+
+          ${renderChecklistFooter(
+            profile,
+            accent,
+            [
+              'Clasificas correctamente cualquier entrada o salida de caja en Operación, Inversión o Financiación.',
+              'Distingues distribución de dividendos (Patrimonio) de gastos operativos.',
+              'Aplicas los 3 criterios de la Sección 21 para separar Provisiones de Pasivos Contingentes.'
+            ],
+            '¡Solo te queda la cima del Nivel 8: Impuesto Diferido y Ratios Financieros!'
+          )}
+        </div>
+      `
+    };
+  }
+
+  // ==================== UNIDAD 8 (EXPERTO) ====================
+  const accProf = 10000;
+  const nonDed = 2000;
+  const taxBase = r2(accProf + nonDed);
+  const currTax = r2((taxBase * incRate) / 100);
+  const defLiab = r2((4000 * incRate) / 100);
+
+  return {
+    unitNumber: 8,
+    title: 'Infografía · Nivel 8: Impuesto Diferido y Ratios Financieros',
+    subtitle: `Sección 29 Avanzada (${incName} ${incRate}%) · Conciliación fiscal y diagnóstico experto`,
+    html: `
+      <div class="infographic-poster">
+        ${renderHeroBanner(
+          profile,
+          accent,
+          8,
+          'Impuesto Diferido, Ratios y Cierre Maestro',
+          'El nivel experto de la Contaduría Privada: conciliación fiscal NIIF y análisis gerencial.',
+          ['Sec. 29 Avanzada', 'Impuesto Diferido', 'Ratios Financieros'],
+          'celebrate'
+        )}
+
+        <div class="info-block">
+          <div class="info-block-title"><span class="info-block-num">1</span> Conciliación Fiscal: Contable vs. Imponible</div>
+          <div class="info-case-box">
+            <div class="info-case-head">
+              <span>Cálculo de ${esc(incName)} Corriente (${incRate}%)</span>
+              <span class="tabular" style="color:var(--error);">${fmtMoney(currTax, c)}</span>
+            </div>
+            <div class="info-case-body" style="padding:0;">
+              <div class="stmt-row"><span>Utilidad Contable NIIF</span><strong class="tabular">${fmtMoney(accProf, c)}</strong></div>
+              <div class="stmt-row"><span>(+) Gastos NO deducibles (diferencia permanente)</span><strong class="tabular">${fmtMoney(nonDed, c)}</strong></div>
+              <div class="stmt-row bold"><span>= Renta Imponible Fiscal</span><span class="tabular">${fmtMoney(taxBase, c)}</span></div>
+              <div class="stmt-row bold" style="color:var(--error);"><span>${esc(incName)} Corriente (${incRate}%)</span><span class="tabular">${fmtMoney(currTax, c)}</span></div>
+            </div>
+          </div>
+          <div class="info-formula">
+            <strong>Impuesto Diferido (Diferencias Temporarias):</strong> Si Valor Contable del Activo &gt; Base Fiscal (ej. +${fmtMoney(4000, c)}), nace un <strong>Pasivo por Impuesto Diferido</strong> de <strong>${fmtMoney(defLiab, c)}</strong>.
+          </div>
+        </div>
+
+        <div class="info-block">
+          <div class="info-block-title"><span class="info-block-num">2</span> Panel de Indicadores Financieros (Ratios)</div>
+          <table class="info-matrix">
+            <thead>
+              <tr>
+                <th>Indicador</th>
+                <th>Fórmula</th>
+                <th>Qué evalúa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Razón Corriente</strong></td>
+                <td>Act. Corr. ÷ Pas. Corr.</td>
+                <td>Pago corto plazo</td>
+              </tr>
+              <tr>
+                <td><strong>Prueba Ácida</strong></td>
+                <td>(AC − Inv.) ÷ PC</td>
+                <td>Liquidez inmediata</td>
+              </tr>
+              <tr>
+                <td><strong>Margen Neto</strong></td>
+                <td>Util. Neta ÷ Ventas</td>
+                <td>Eficiencia final</td>
+              </tr>
+              <tr>
+                <td><strong>ROE</strong></td>
+                <td>Util. Neta ÷ Patrim.</td>
+                <td>Retorno al dueño</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="info-block">
+          <div class="info-block-title"><span class="info-block-num">3</span> Consejo Maestro de ${esc(mascot.name)}</div>
+          ${renderMascotTip(
+            profile,
+            accent,
+            'celebrate',
+            'Listo para dirigir contabilidades reales',
+            'Combina el registro impecable de asientos compuestos con lectura mensual de liquidez, margen y flujo de efectivo. ¡Aplica todo este estándar ahora en <strong>ACCOUNTI Control</strong>!'
+          )}
+        </div>
+
+        ${renderChecklistFooter(
+          profile,
+          accent,
+          [
+            `Concilias la Utilidad Contable NIIF con la Renta Imponible del ${esc(incName)}.`,
+            'Distingues diferencias permanentes de temporarias (Activo/Pasivo por Impuesto Diferido).',
+            'Calculas e interpretas Razón Corriente, Prueba Ácida, Margen Neto y ROE.'
+          ],
+          `¡FELICIDADES! Completaste la Ruta Profesional Maestra junto a ${esc(mascot.name)} y Calcu.`
         )}
       </div>
     `

@@ -30,6 +30,7 @@ export function defaultState() {
     profile: {
       name: '',
       gender: 'male', // 'male' (bolígrafo con bigote) | 'female' (lapicero con cola de Barbie)
+      studyTrack: 'colegial', // 'colegial' (básico) | 'universitario' (intermedio) | 'profesional' (avanzado)
       accentColor: '#0f766e',
       birthDate: '',
       countryCode: 'CR',
