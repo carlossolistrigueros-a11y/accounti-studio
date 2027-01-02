@@ -1,10 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -19,7 +15,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -53,4 +48,4 @@ jobs:
         with:
           name: ACCOUNTI-Studio-debug-apk
           path: ACCOUNTI-Studio-debug.apk
-          retention-days: 30
+          retention-days: 3
