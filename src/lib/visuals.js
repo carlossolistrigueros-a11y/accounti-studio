@@ -38,32 +38,32 @@ export function renderVisualGuide(visualId, stepInput, currency = '$') {
           Ejemplo: Sofía abre una Cafetería Escolar · Toca cada bloque para explorar
         </div>
 
-        <svg viewBox="0 0 340 156" width="100%" style="display:block; max-height:175px;" role="img" aria-label="Mapa visual de Activo, Pasivo y Patrimonio">
-          <!-- Shop roof -->
-          <path d="M22 36 L170 8 L318 36 Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round"/>
-          <text x="170" y="29" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--primary)">CAFETERÍA DE SOFÍA</text>
+        <svg viewBox="0 0 340 176" width="100%" style="display:block; max-height:196px;" role="img" aria-label="Mapa visual de Activo, Pasivo y Patrimonio">
+          <!-- Shop roof with generous padding around title -->
+          <path d="M16 54 L170 6 L324 54 Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round"/>
+          <text x="170" y="43" text-anchor="middle" font-size="10.5" font-weight="800" letter-spacing="0.03em" fill="var(--primary)">CAFETERÍA DE SOFÍA</text>
 
           <!-- ACTIVO box -->
-          <rect x="20" y="46" width="136" height="96" rx="12" fill="${active === 'activo' ? 'rgba(15,118,110,0.18)' : 'var(--bg)'}" stroke="${active === 'activo' ? '#0f766e' : 'var(--border)'}" stroke-width="${active === 'activo' ? '2.5' : '1.5'}"/>
-          <text x="88" y="67" text-anchor="middle" font-size="12" font-weight="800" fill="#0f766e">ACTIVO</text>
-          <text x="88" y="82" text-anchor="middle" font-size="10" fill="var(--text-muted)">Lo que TIENE</text>
-          <rect x="32" y="92" width="112" height="18" rx="6" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
-          <text x="88" y="104" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text)">Efectivo + Licuadora</text>
-          <rect x="32" y="115" width="112" height="18" rx="6" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
-          <text x="88" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text)">Total: ${fmtMoney(800, currency)}</text>
+          <rect x="20" y="64" width="136" height="96" rx="12" fill="${active === 'activo' ? 'rgba(15,118,110,0.18)' : 'var(--bg)'}" stroke="${active === 'activo' ? '#0f766e' : 'var(--border)'}" stroke-width="${active === 'activo' ? '2.5' : '1.5'}"/>
+          <text x="88" y="85" text-anchor="middle" font-size="12" font-weight="800" fill="#0f766e">ACTIVO</text>
+          <text x="88" y="100" text-anchor="middle" font-size="10" fill="var(--text-muted)">Lo que TIENE</text>
+          <rect x="32" y="110" width="112" height="18" rx="6" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+          <text x="88" y="122" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text)">Efectivo + Licuadora</text>
+          <rect x="32" y="133" width="112" height="18" rx="6" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+          <text x="88" y="145" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text)">Total: ${fmtMoney(800, currency)}</text>
 
           <!-- Equals sign -->
-          <text x="170" y="100" text-anchor="middle" font-size="18" font-weight="900" fill="var(--text-muted)">=</text>
+          <text x="170" y="118" text-anchor="middle" font-size="18" font-weight="900" fill="var(--text-muted)">=</text>
 
           <!-- PASIVO box -->
-          <rect x="184" y="46" width="136" height="44" rx="11" fill="${active === 'pasivo' ? 'rgba(217,119,6,0.18)' : 'var(--bg)'}" stroke="${active === 'pasivo' ? '#d97706' : 'var(--border)'}" stroke-width="${active === 'pasivo' ? '2.5' : '1.5'}"/>
-          <text x="252" y="65" text-anchor="middle" font-size="11.5" font-weight="800" fill="#d97706">PASIVO · ${fmtMoney(300, currency)}</text>
-          <text x="252" y="80" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Préstamo (Lo que DEBE)</text>
+          <rect x="184" y="64" width="136" height="44" rx="11" fill="${active === 'pasivo' ? 'rgba(217,119,6,0.18)' : 'var(--bg)'}" stroke="${active === 'pasivo' ? '#d97706' : 'var(--border)'}" stroke-width="${active === 'pasivo' ? '2.5' : '1.5'}"/>
+          <text x="252" y="83" text-anchor="middle" font-size="10.8" font-weight="800" fill="#d97706">PASIVO · ${fmtMoney(300, currency)}</text>
+          <text x="252" y="98" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Préstamo (Lo que DEBE)</text>
 
           <!-- PATRIMONIO box -->
-          <rect x="184" y="98" width="136" height="44" rx="11" fill="${active === 'patrimonio' ? 'rgba(37,99,235,0.18)' : 'var(--bg)'}" stroke="${active === 'patrimonio' ? '#2563eb' : 'var(--border)'}" stroke-width="${active === 'patrimonio' ? '2.5' : '1.5'}"/>
-          <text x="252" y="117" text-anchor="middle" font-size="11.5" font-weight="800" fill="#2563eb">PATRIMONIO · ${fmtMoney(500, currency)}</text>
-          <text x="252" y="132" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Ahorros (Lo TUYO)</text>
+          <rect x="184" y="116" width="136" height="44" rx="11" fill="${active === 'patrimonio' ? 'rgba(37,99,235,0.18)' : 'var(--bg)'}" stroke="${active === 'patrimonio' ? '#2563eb' : 'var(--border)'}" stroke-width="${active === 'patrimonio' ? '2.5' : '1.5'}"/>
+          <text x="252" y="135" text-anchor="middle" font-size="10.5" font-weight="800" fill="#2563eb">PATRIMONIO · ${fmtMoney(500, currency)}</text>
+          <text x="252" y="150" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Ahorros (Lo TUYO)</text>
         </svg>
 
         <div class="visual-tabs">
